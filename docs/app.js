@@ -1,0 +1,293 @@
+import { thresholds as th } from './thresholds.js';
+import { recommend, DAY_END } from './engine.js';
+import { fetchWeather, localTime, addDays } from './weather.js';
+import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js';
+import { load, save, wipe } from './store.js';
+import { ALERT, PART, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail } from './text.js';
+import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, rainArt, thermo } from './art.js';
+
+const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
+const $ = (s) => document.querySelector(s);
+const app = $('#app'), dlg = $('#dlg'), box = $('#q');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const num = (n, unit = '') => (n === null ? '–' : `<bdi dir="ltr">${n < 0 ? '\u2212' + -n : n}${unit}</bdi>`);
+const dateFmt = (date, o) => new Date(`${date}T12:00:00Z`).toLocaleDateString('he-IL', { ...o, timeZone: 'UTC' });
+const weekday = (date) => dateFmt(date, { weekday: 'long' });
+let sayTimer;
+const say = (t) => { clearTimeout(sayTimer); $('#live').textContent = ''; sayTimer = setTimeout(() => { $('#live').textContent = t; }, 60); };
+
+const state = {
+  place: load('place'),
+  data: load('data'), // { lat, lon, at, timeZone, days }
+  chosenDay: null, // בחירה ידנית: 'today' / 'tomorrow'
+  compareId: null, // null = ברירת המחדל
+  pickOpen: false,
+  advanced: load('adv') === true,
+  stale: '', // הודעה כשהרענון נכשל
+  shownDate: null,
+};
+let seq = 0, pending = null;
+
+// ---------- נתונים ----------
+const usable = () => state.data && samePlace(state.data, state.place) && Date.now() - state.data.at < USABLE;
+
+function view() {
+  const { timeZone, days } = state.data;
+  const now = localTime(Date.now(), timeZone);
+  const late = now.hour >= DAY_END;
+  const auto = now.hour < th.default_tomorrow_from ? 'today' : 'tomorrow';
+  const id = late ? 'tomorrow' : state.chosenDay ?? auto;
+  const date = id === 'today' ? now.date : addDays(now.date, 1);
+  const refs = [...(id === 'tomorrow' ? [{ id: 'today', date: now.date }] : []), { id: 'yesterday', date: addDays(now.date, -1) }, { id: 'week', date: addDays(date, -7) }];
+  const result = recommend({ hours: days[date], fromHour: id === 'today' ? now.hour : 0, compareTo: refs.map((r) => ({ id: r.id, hours: days[r.date] })) }, th);
+  return { id, date, late, now, refs, result };
+}
+
+async function refresh({ quiet = false, fallback = null } = {}) {
+  pending?.abort();
+  const my = ++seq, ctl = (pending = new AbortController());
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT);
+  const place = state.place;
+  if (!quiet) loadingScreen();
+  try {
+    const data = await fetchWeather(place, ctl.signal);
+    if (my !== seq) return;
+    state.data = { lat: place.lat, lon: place.lon, at: Date.now(), ...data };
+    state.stale = '';
+    save('data', state.data);
+    render(!quiet);
+  } catch {
+    if (my !== seq) return;
+    if (fallback) { state.place = fallback; save('place', fallback); }
+    if (usable()) {
+      state.stale = navigator.onLine ? 'לא הצלחנו לעדכן.' : 'אין חיבור.';
+      render(!quiet);
+    } else problem();
+  } finally { clearTimeout(timer); }
+}
+
+/** מציג מה שיש, ומרענן אם צריך */
+function open() {
+  if (usable()) {
+    render();
+    if (Date.now() - state.data.at >= FRESH) refresh({ quiet: true });
+  } else refresh();
+}
+
+function choose(place) {
+  state.place = place;
+  Object.assign(state, { chosenDay: null, compareId: null, pickOpen: false, stale: '' });
+  save('place', place);
+  if (!place.mine) save('recent', [place, ...(load('recent') ?? []).filter((p) => !samePlace(p, place))].slice(0, 3));
+  if (dlg.open) dlg.close();
+  if (usable() && Date.now() - state.data.at < FRESH) { seq++; pending?.abort(); render(true); } else refresh();
+}
+
+async function useMine() {
+  if (dlg.open) dlg.close();
+  pending?.abort();
+  const my = ++seq;
+  loadingScreen();
+  try {
+    const place = await locate();
+    if (my === seq) choose(place);
+  } catch {
+    if (my !== seq) return;
+    if (state.place) open(); else welcome();
+    openDialog({ denied: true });
+  }
+}
+
+// ---------- מסכים ----------
+const tag = (t) => (t ? `<span class="for">${t === 'לערב' ? MOON : SUN}${t}</span>` : '');
+function itemHtml(i) {
+  const maybe = i.level === 'maybe';
+  return `<li><div class="art ${maybe ? 'maybe-art' : ''}">${ART[maybe ? 'maybe' : i.id === 'umbrella' ? 'umb' : i.id]}</div><span class="name">${itemName(i)}</span>${tag(itemParts(i))}${maybe ? '<span class="maybe-tag"><span aria-hidden="true">?</span>אולי</span>' : ''}</li>`;
+}
+function rackHtml(items, alerts) {
+  if (!items.length) return `<ul class="rack n1"><li><div class="art">${ART.plain}</div><span class="name">לא צריך שום דבר מיוחד</span></li></ul>`;
+  const n = Math.min(items.length, 6);
+  return `<ul class="rack n${n} ${n >= 4 && alerts ? 'tight' : ''}">${items.map(itemHtml).join('')}</ul>`;
+}
+const decor = (ids) => `<ul class="rack n${ids.length}" aria-hidden="true">${ids.map((i) => `<li><div class="art">${ART[i]}</div></li>`).join('')}</ul>`;
+
+const ALERT_ART = { heat: HOT, snow: FLAKE, maybe_snow: FLAKE, wind: WIND, wind_umbrella: WIND };
+const alertHtml = (a) => `<p class="alert ${a === 'heat' ? '' : 'snow'}">${ALERT_ART[a]}<span><b>${ALERT[a][0]}</b>${ALERT[a][1]}</span></p>`;
+
+const AMOUNT_ART = { drops: 'drops', light: 'weak', medium: 'mid', heavy: 'heavy' };
+function rainDrawing({ certainty, amount }, night) {
+  if (certainty === 'snow') return rainArt('snow');
+  if (certainty === 'maybe_snow') return rainArt('msnow');
+  const dry = certainty === 'no' || certainty === 'probably_no';
+  if (dry && night.level !== 'no') return night.snow ? rainArt(night.level === 'yes' ? 'snow' : 'msnow') : rainArt(night.level === 'yes' ? 'night' : 'maybe', AMOUNT_ART[night.amount]);
+  if (dry) return rainArt(certainty === 'no' ? 'no' : 'pno');
+  return rainArt(certainty === 'maybe' ? 'maybe' : 'yes', AMOUNT_ART[amount]);
+}
+const thermoLevel = (k) => ({ much_colder: -2, bit_colder: -1, bit_warmer: 1, much_warmer: 2, flip_cold_morning: 'f', flip_warm_morning: 'f' }[k] ?? 0);
+
+function tableHtml(r) {
+  const row = (name, unit, cells) => `<tr><th scope="row">${name}${unit ? `<small>${unit}</small>` : ''}</th>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
+  const P = r.parts;
+  return `<table aria-labelledby="tt"><thead><tr><td></td>${P.map((p) => `<th scope="col">${PART[p.part]}</th>`).join('')}</tr></thead><tbody>
+  ${row('מרגיש כמו', 'מעלות', P.map((p) => num(p.feels, '°')))}
+  ${row('סיכוי לגשם', '', P.map((p) => num(p.rainProb, '%')))}
+  ${row('כמות', 'מ"מ', P.map((p) => num(p.rainMm)))}
+  ${row('משבי רוח', 'קמ"ש', P.map((p) => num(p.gust)))}
+  ${row('קרינת שמש', 'UV', P.map((p) => num(p.uv)))}
+  </tbody></table><p>הכי חם: ${num(r.hottest, '°')}</p>`;
+}
+
+function render(focus = false) {
+  const v = view(), r = v.result;
+  if (r.status !== 'ok') return problem();
+  if (state.shownDate && state.shownDate !== v.date) Object.assign(state, { compareId: null, pickOpen: false });
+  state.shownDate = v.date;
+  state.lastToday = v.now.date;
+  const active = document.activeElement?.id;
+  const p = state.place, name = p.mine ? 'המיקום שלי' : esc(p.name), dayName = v.id === 'today' ? 'היום' : 'מחר';
+  const cmp = r.comparisons.find((c) => c.id === state.compareId) ?? r.comparisons[0];
+  const words = (id) => dayWords(id, weekday(v.date));
+  const updated = new Date(state.data.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const deviceDate = localTime(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone).date;
+  const notes = noteTexts(r), rain = rainText(r.rain, r.night);
+
+  app.innerHTML = `
+  <div class="top"><button class="place" id="pl" aria-label="${name}, החלפת מקום">${PIN}<span>${name}</span></button>
+  <div class="days" role="group" aria-label="איזה יום?"><button id="d-today" aria-pressed="${v.id === 'today'}" ${v.late ? 'aria-disabled="true"' : ''}>היום${v.late ? '<small>כבר נגמר</small>' : ''}</button><button id="d-tomorrow" aria-pressed="${v.id === 'tomorrow'}">מחר</button></div></div>
+  <h1 tabindex="-1">${dayName}, ${weekday(v.date)} <small>${dateFmt(v.date, { day: 'numeric', month: 'long' })}</small></h1>
+  ${state.stale ? `<p class="strip">${NONET}${state.stale} עודכן ב-${updated}</p>` : ''}
+  ${v.now.date !== deviceDate ? `<p class="strip">שם עכשיו ${weekday(v.now.date)}</p>` : ''}
+  ${r.alerts.map(alertHtml).join('')}
+  ${rackHtml(r.items, r.alerts.length)}
+  <div class="facts"><section class="rain">${rainDrawing(r.rain, r.night)}<div><h2>${v.id === 'today' ? 'יש גשם?' : 'יהיה גשם?'}</h2><p>${rain}</p></div></section>
+  <div><button class="cmp" id="cb" aria-expanded="${state.pickOpen}" aria-controls="pk">${thermo(thermoLevel(cmp.kind))}<span>${compareText(cmp, words(cmp.id))}</span>${DOWN}</button>
+  <div class="pick" id="pk" role="group" aria-label="להשוות ליום אחר" ${state.pickOpen ? '' : 'hidden'}>${r.comparisons.map((c) => `<button id="c-${c.id}" data-c="${c.id}" aria-pressed="${c === cmp}">${words(c.id).button}</button>`).join('')}</div></div></div>
+  <button class="advbtn" id="ab" aria-expanded="${state.advanced}" aria-controls="adv">למתקדמים${DOWN}</button>
+  <div class="adv" id="adv" ${state.advanced ? '' : 'hidden'}>
+    ${notes.length ? `<section><h2>כדאי לדעת</h2><ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul></section>` : ''}
+    <section><h2 id="tt">לפי שעות היום</h2>${tableHtml(r)}</section>
+    <section><h2>השוואה</h2><p>${compareDetail(cmp, words(cmp.id))}</p></section>
+    <section class="fine"><p>בוקר: מ-7:00 עד 10:00. צהריים: עד 17:00. ערב: עד 21:00.${v.id === 'today' ? ' להיום מחשבים רק את השעות שנשארו.' : ''}</p><p>נתוני הימים שעברו הם הערכה של מודל מזג אוויר.</p><p>עודכן ב-${updated}.</p></section>
+  </div>
+  <p class="credit"><a href="https://open-meteo.com/" dir="ltr" lang="en">Weather data by Open-Meteo.com</a></p>`;
+
+  $('#pl').onclick = () => openDialog();
+  for (const id of ['today', 'tomorrow']) {
+    $(`#d-${id}`).onclick = () => {
+      if (id === v.id || (id === 'today' && v.late)) return;
+      Object.assign(state, { chosenDay: id, compareId: null, pickOpen: false });
+      render();
+    };
+  }
+  $('#cb').onclick = () => { state.pickOpen = !state.pickOpen; render(); };
+  app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { state.compareId = b.dataset.c; render(); say(compareText(r.comparisons.find((c) => c.id === state.compareId), words(state.compareId))); }; });
+  $('#ab').onclick = () => { state.advanced = !state.advanced; save('adv', state.advanced); render(); };
+
+  if (focus) app.querySelector('h1').focus();
+  else if (active) document.getElementById(active)?.focus();
+  const spoken = `${dayName}: ${r.items.length ? r.items.map((i) => [i.level === 'maybe' ? 'אולי' : '', itemName(i), itemParts(i)].filter(Boolean).join(' ')).join(', ') : 'לא צריך שום דבר מיוחד'}. גשם: ${rain}.`;
+  if (spoken !== render.last) { render.last = spoken; app.classList.remove('still'); say(spoken); } else app.classList.add('still');
+}
+
+function screen(html, wire) {
+  state.shownDate = null;
+  render.last = null;
+  app.classList.remove('still');
+  app.innerHTML = `<div class="msg">${html}</div>`;
+  for (const [sel, fn] of Object.entries(wire)) $(sel).onclick = fn;
+}
+function welcome() {
+  screen(`${decor(['coat', 'umb', 'sweater'])}<h1 tabindex="-1">מה ללבוש מחר?</h1><p>בוחרים מקום ורואים מה להכין.</p><button class="btn" id="me">${PIN}המיקום שלי</button><button class="btn sec" id="go">חיפוש מקום</button>`,
+    { '#me': useMine, '#go': () => openDialog() });
+}
+function loadingScreen() {
+  screen(`<div class="ghost">${decor(['coat', 'sweater', 'umb'])}</div><h1 tabindex="-1">רגע, בודקים</h1>`, {});
+  say('רגע, בודקים');
+}
+function problem() {
+  const [h, t] = navigator.onLine ? ['אין לנו תשובה כרגע', 'כדאי לנסות שוב בעוד כמה דקות.'] : ['אין חיבור לאינטרנט', 'כשהחיבור יחזור, אפשר לנסות שוב.'];
+  screen(`<h1 tabindex="-1">${h}</h1><p>${t}</p><button class="btn" id="re">לנסות שוב</button><button class="btn sec" id="go">מקום אחר</button>`,
+    { '#re': () => refresh(), '#go': () => openDialog() });
+  say(`${h}. ${t}`);
+}
+
+// ---------- בחירת מקום ----------
+let searchCtl = null, searchTimer = 0;
+function listPlaces(title, places) {
+  const res = $('#res');
+  res.innerHTML = `<h3>${title}</h3><ul class="list">${places.map((p, i) => `<li><button data-i="${i}">${esc(p.name)}${p.area ? `<small>${esc(p.area)}</small>` : ''}</button></li>`).join('')}</ul>`;
+  res.querySelectorAll('button').forEach((b) => { b.onclick = () => choose(places[b.dataset.i]); });
+}
+function saidInstead(text) {
+  listPlaces('אפשר לבחור מכאן', SUGGESTED);
+  const p = document.createElement('p');
+  p.className = 'said'; p.textContent = text;
+  $('#res').prepend(p);
+  say(text);
+}
+function onQuery(wait = 300) {
+  clearTimeout(searchTimer); searchCtl?.abort();
+  const q = cleanQuery(box.value);
+  if (q.length < 2) {
+    const recent = load('recent') ?? [];
+    return recent.length ? listPlaces('המקומות שלי', recent) : listPlaces('אפשר לבחור מכאן', SUGGESTED);
+  }
+  searchTimer = setTimeout(async () => {
+    const ctl = (searchCtl = new AbortController());
+    const timer = setTimeout(() => ctl.abort('timeout'), TIMEOUT);
+    try {
+      const found = await searchPlaces(q, ctl.signal);
+      if (ctl !== searchCtl || ctl.signal.aborted) return;
+      if (found.length) { listPlaces('תוצאות', found); say(`נמצאו ${found.length} מקומות`); } else saidInstead(`לא מצאנו את "${q}". אפשר לנסות עיר קרובה.`);
+    } catch {
+      if (ctl === searchCtl && (!ctl.signal.aborted || ctl.signal.reason === 'timeout')) saidInstead('החיפוש לא עובד כרגע.');
+    } finally { clearTimeout(timer); }
+  }, wait);
+}
+function openDialog({ denied = false } = {}) {
+  $('#denied').hidden = !denied;
+  $('#mine').hidden = denied;
+  $('#wipe').hidden = !state.place && !(load('recent') ?? []).length;
+  box.value = '';
+  onQuery();
+  if (!dlg.open) dlg.showModal();
+  box.focus();
+}
+$('#mine').innerHTML = `${PIN}המיקום שלי`;
+$('#mine').onclick = useMine;
+$('#dx').onclick = () => dlg.close();
+box.oninput = () => onQuery();
+box.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) onQuery(0); };
+dlg.onclose = () => { clearTimeout(searchTimer); searchCtl?.abort(); };
+$('#wipe').onclick = () => {
+  wipe(); seq++; pending?.abort();
+  Object.assign(state, { place: null, data: null, chosenDay: null, compareId: null, pickOpen: false, advanced: false, stale: '' });
+  dlg.close(); welcome(); say('המקומות נמחקו'); app.querySelector('h1').focus();
+};
+
+// ---------- התחלה וחזרה לדף ----------
+async function updateMine() {
+  if (!state.place?.mine || !(await locationAllowed())) return;
+  const before = state.place, my = seq;
+  try {
+    const now = await locate();
+    if (state.place === before && my === seq && !samePlace(now, before) && !dlg.open) { state.place = now; save('place', now); refresh({ quiet: !!state.shownDate, fallback: before }); }
+  } catch { /* נשארים במקום האחרון */ }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !state.place || !state.shownDate) return;
+  // יום חדש: חוזרים לברירת המחדל לפי השעה
+  const today = localTime(Date.now(), state.data.timeZone).date;
+  if (today !== state.lastToday) state.chosenDay = null;
+  open();
+});
+
+window.addEventListener('online', () => { if (state.place && (state.stale || $('#re'))) refresh({ quiet: !!state.stale }); });
+
+if (state.place) {
+  open();
+  updateMine();
+} else welcome();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

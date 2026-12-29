@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { recommend, round } from '../docs/engine.js';
+import { thresholds as th } from '../docs/thresholds.js';
+import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords } from '../docs/text.js';
+import { day } from './helpers.js';
+
+const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);
+const items = (r) => r.items.map((i) => [i.level === 'maybe' ? 'אולי' : '', itemName(i), itemParts(i)].filter(Boolean).join(' ')).join('; ');
+
+// דוגמאות 5.8 ו-5.4א באפיון
+const SPEC = [
+  ['1 קר וגשום', { T: [8.2, 12.6, 9.4], X: 15, P: 80, R: [1, 4, 2], UV: 2, G: 20 }, [], 'מעיל; מטריה', 'כן, גשם בינוני', 'all_day'],
+  ['2 גבולות עיגול', { T: [11.5, 19.5, 15], X: 21, P: 10, UV: 4, G: 20 }, [], 'סוודר לבוקר ולערב', 'כנראה לא', null],
+  ['3 קר ורוח', { T: [11.4, 17, 12], X: 19, UV: 2, G: 55 }, ['wind'], 'מעיל', 'לא', null],
+  ['4 סערה', { T: [6, 9, 4.4], X: 12, P: 70, R: [0, 1.5, 3], UV: 2, G: 60 }, ['wind_umbrella'], 'מעיל; מטריה; כובע וכפפות לערב', 'כנראה כן, גשם בינוני', 'evening'],
+  ['5 בדיוק בסף', { T: [22, 27, 23], X: 28, P: 50, R: [0, 0.3, 0], UV: 7, G: 20 }, [], 'מטריה', 'כנראה כן, גשם חלש', 'noon'],
+  ['6 מתחת לסף', { T: [21, 26, 20], X: 27, P: 49, R: [0, 0.6, 0], UV: 5, G: 20 }, [], 'אולי מטריה קטנה', 'אולי, גשם חלש', 'noon'],
+  ['7 חמסין', { T: [17, 33, 24], X: 37, UV: 8, G: 20 }, ['heat'], 'סוודר לבוקר; כובע ומים', 'לא', null],
+  ['8 ערב קריר', { T: [20, 23, 16], X: 24, P: 5, UV: 5, G: 20 }, [], 'סוודר לערב', 'לא', null],
+  ['9 שלג', { T: [-2, 1, -1], X: 3, P: 90, R: [2, 3, 2], S: 4, UV: 2, G: 20 }, ['snow'], 'נעליים אטומות; מעיל; מטריה; כובע וכפפות', 'כן, צפוי שלג', 'all_day'],
+  ['10 נעים', { T: [20, 24, 20], X: 25, P: 29, R: [0, 0.9, 0], UV: 5, G: 20 }, [], '', 'כנראה לא. ואם יירד, גשם חלש', null],
+  ['גשם רק בלילה', { T: [20, 23, 16], X: 24, P: 5, Pn: 70, Rn: 4 }, [], 'סוודר לערב', 'ביום לא. בלילה כן, גשם בינוני', null],
+  ['הרבה גשם לא בטוח', { T: [20, 23, 21], X: 24, P: 49, R: [5, 5, 5] }, [], 'אולי מטריה', 'אולי, הרבה גשם', 'all_day'],
+  ['שלג עם הרבה גשם', { T: [1, 3, 2], X: 5, P: 90, R: [5, 5, 5], S: 0.5 }, ['snow'], 'נעליים אטומות; מעיל; מטריה; כובע וכפפות', 'כן, צפוי שלג, וגם הרבה גשם', 'all_day'],
+  ['קר רק בערב', { T: [14, 18, 4], X: 20 }, [], 'סוודר; מעיל לערב; כובע וכפפות לערב', 'לא', null],
+];
+for (const [name, d, alerts, want, rain, when] of SPEC) {
+  test(`אפיון: ${name}`, () => {
+    const r = run(d);
+    assert.deepEqual(r.alerts, alerts);
+    assert.equal(items(r), want);
+    assert.equal(rainText(r.rain, r.night), rain);
+    assert.equal(r.rain.when, when);
+  });
+}
+
+test('תשובת הגשם לעולם לא סותרת את המטריה', () => {
+  for (const P of [null, ...Array(101).keys()]) for (let mm = 0; mm <= 15; mm += 0.1) {
+    const r = run({ P, R: [mm, 0, 0] }), u = r.items.find((i) => i.id === 'umbrella')?.level ?? 'no', c = r.rain.certainty;
+    assert.ok({ yes: ['yes', 'probably_yes'], maybe: ['maybe'], no: ['no', 'probably_no'] }[u].includes(c), `P=${P} R=${mm}: ${u}/${c}`);
+    if (P === null) assert.ok(!['yes', 'no'].includes(c));
+  }
+});
+
+test('גשם חזק בשעה אחת הוא "הרבה"', () => assert.equal(run({ P: 90, R: [0, 5, 0], oneHour: true }).rain.amount, 'heavy'));
+test('שלג לא ודאי', () => {
+  const r = run({ T: [1, 2, 1], P: 20, R: [0.5, 0, 0], S: 0.5 });
+  assert.equal(rainText(r.rain, r.night), 'ייתכן שלג');
+  assert.deepEqual(r.alerts, ['maybe_snow']);
+});
+test('עיגול שליליים', () => { assert.equal(round(-0.5), -1); assert.equal(round(11.5), 12); assert.ok(Object.is(round(-0.2), 0)); });
+
+test('נתונים חסרים', () => {
+  const a = day(); a[8].feels = null; assert.equal(recommend({ hours: a }, th).status, 'ok');
+  a[9].feels = null; assert.equal(recommend({ hours: a }, th).status, 'no_data');
+  const b = day(); b[12].rain = null; assert.equal(recommend({ hours: b }, th).status, 'no_data');
+  const c = day(); c[12].pop = null; assert.equal(recommend({ hours: c }, th).rain.certainty, 'probably_no');
+  const n = day(); n[22].rain = null; assert.equal(recommend({ hours: n }, th).rain.certainty, 'probably_no');
+  assert.equal(recommend({ hours: undefined }, th).status, 'no_data');
+});
+
+test('"היום" מתחשב רק בשעות שנשארו', () => {
+  const r = run({ T: [8, 22, 16], P: 80, R: [5, 0, 0] }, { fromHour: 13 });
+  assert.deepEqual(r.parts.map((p) => p.part), ['noon', 'evening']);
+  assert.equal(items(r).includes('מעיל'), false);
+  assert.equal(r.rain.amount, 'drops');
+  assert.equal(recommend({ hours: day(), fromHour: 20 }, th).status, 'ok');
+  assert.equal(recommend({ hours: day(), fromHour: 21 }, th).status, 'no_data');
+});
+
+test('שינוי סף אינו דורש שינוי בלוגיקה', () => assert.equal(items(recommend({ hours: day({ T: [13, 22, 22] }) }, { ...th, coat_below: 14 })), 'מעיל לבוקר'));
+
+const cmp = (a, b) => run(a, { compareTo: [{ id: 'today', hours: b && day(b) }] }).comparisons[0];
+const W = dayWords('today');
+test('השוואה', () => {
+  const c = cmp({ T: [11, 11, 11], P: 80, R: [1, 0, 0] }, { T: [16.4, 16.4, 16.4] });
+  assert.equal(c.delta, -5);
+  assert.equal(compareText(c, W), 'הרבה יותר קר מהיום');
+  assert.equal(compareDetail(c, W), 'הרבה יותר קר מהיום, וצפוי גשם. בערך 5 מעלות פחות.');
+  assert.equal(compareText(cmp({ T: [15, 15, 15] }, { T: [13.6, 13.6, 13.6] }), W), 'בערך כמו היום');
+  assert.equal(cmp({ T: [10, 25, 18] }, { T: [14, 21, 18] }).kind, 'flip_cold_morning');
+  assert.equal(cmp({}, null).kind, 'none');
+  assert.equal(cmp({ P: 0 }, { R: [2, 0, 0] }).rain, 'dropped');
+  assert.equal(cmp({ P: 20, R: [0.9, 0, 0] }, { R: [2, 0, 0] }).rain, null); // לא "ובלי גשם" כשאולי יירד
+  assert.equal(cmp({ Pn: 80, Rn: 2 }, { R: [2, 0, 0] }).rain, null);
+});
+test('הערות', () => assert.deepEqual(noteTexts(run(SPEC[6][1])), ['כדאי בגד קל מתחת.']));

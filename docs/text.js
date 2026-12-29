@@ -1,0 +1,65 @@
+// מזהים -> נוסח עברי. אין כאן ספים.
+export const PART = { morning: 'בוקר', noon: 'צהריים', evening: 'ערב' };
+const AMOUNT = { drops: 'כמה טיפות', light: 'גשם חלש', medium: 'גשם בינוני', heavy: 'הרבה גשם' };
+const NAME = { coat: 'מעיל', sweater: 'סוודר', sun: 'כובע ומים', warm: 'כובע וכפפות', boots: 'נעליים אטומות' };
+export const ALERT = {
+  heat: ['עומס חום', 'להישאר בצל ולשתות הרבה'],
+  snow: ['צפוי שלג', 'כדאי לבדוק את הודעות הרשויות'],
+  maybe_snow: ['ייתכן שלג', 'כדאי לבדוק את הודעות הרשויות'],
+  wind: ['רוח חזקה', ''],
+  wind_umbrella: ['רוח חזקה', "עדיף גם קפוצ'ון, מטריה עלולה להתהפך"],
+};
+export const itemName = (i) => (i.id === 'umbrella' ? (i.small ? 'מטריה קטנה' : 'מטריה') : NAME[i.id]);
+export const itemParts = (i) => (i.parts?.length ? i.parts.map((p) => 'ל' + PART[p]).join(' ו') : '');
+
+export function rainText({ certainty, amount }, night) {
+  const a = AMOUNT[amount];
+  const dry = certainty === 'no' ? 'לא' : 'כנראה לא';
+  switch (certainty) {
+    case 'yes': return `כן, ${a}`;
+    case 'probably_yes': return `כנראה כן, ${a}`;
+    case 'maybe': return `אולי, ${a}`;
+    case 'snow': return 'כן, צפוי שלג' + (a ? `, וגם ${a}` : '');
+    case 'maybe_snow': return 'ייתכן שלג' + (a ? `, וגם ${a}` : '');
+  }
+  if (night.level !== 'no') return `ביום ${dry}. בלילה ${night.level === 'yes' ? 'כן' : 'אולי'}, ${night.snow ? 'שלג' : AMOUNT[night.amount]}`;
+  return dry + (a ? `. ואם יירד, ${a}` : '');
+}
+
+export function noteTexts(r) {
+  const out = [], { certainty, when } = r.rain, snow = certainty.endsWith('snow');
+  if (when) {
+    const at = when === 'all_day' ? 'לאורך היום' : `בעיקר ב${PART[when]}`;
+    out.push(certainty.startsWith('maybe') ? `אם יירד ${snow ? 'שלג' : 'גשם'}: ${at}.` : `${snow ? 'השלג' : 'הגשם'}: ${at}.`);
+  }
+  if (r.night.level !== 'no' && !['no', 'probably_no'].includes(certainty)) {
+    out.push(`בלילה ${r.night.level === 'yes' ? 'צפוי גם' : 'אולי גם'} ${r.night.snow ? 'שלג' : 'גשם'}.`);
+  }
+  if (r.notes.includes('light_under')) out.push('כדאי בגד קל מתחת.');
+  if (r.notes.includes('light_clothes')) out.push('כדאי בגד קל.');
+  return out;
+}
+
+/** day: 'today' | 'yesterday' | שם יום ("יום רביעי") ליום מלפני שבוע */
+export function dayWords(id, weekday) {
+  if (id === 'today') return { button: 'היום', from: 'מהיום', like: 'כמו היום' };
+  if (id === 'yesterday') return { button: 'אתמול', from: 'מאתמול', like: 'כמו אתמול' };
+  return { button: 'לפני שבוע', from: `מ${weekday} שעבר`, like: `כמו ${weekday} שעבר` };
+}
+export function compareText(c, w) {
+  switch (c.kind) {
+    case 'none': return 'אין נתונים ליום הזה.';
+    case 'same': return `בערך ${w.like}`;
+    case 'flip_cold_morning': return `בוקר קר יותר, צהריים חמים יותר ${w.from}`;
+    case 'flip_warm_morning': return `בוקר חם יותר, צהריים קרים יותר ${w.from}`;
+  }
+  return `${c.kind.startsWith('much') ? 'הרבה' : 'קצת'} יותר ${c.kind.endsWith('colder') ? 'קר' : 'חם'} ${w.from}`;
+}
+export function compareDetail(c, w) {
+  if (c.kind === 'none') return compareText(c, w);
+  const rain = c.rain === 'added' ? ', וצפוי גשם' : c.rain === 'dropped' ? ', ובלי גשם' : '';
+  const d = (n) => `${Math.abs(n)} מעלות ${n < 0 ? 'פחות' : 'יותר'}`;
+  const how = c.kind === 'same' ? 'הפרש של מעלה אחת לכל היותר'
+    : c.kind.startsWith('flip') ? `בבוקר בערך ${d(c.morning)}, בצהריים בערך ${d(c.noon)}` : `בערך ${d(c.delta)}`;
+  return `${compareText(c, w)}${rain}. ${how}.`;
+}

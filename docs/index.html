@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#CFE6EE">
+<meta name="description" content="מעיל, סוודר או מטריה? תשובה פשוטה בציורים, לפי המקום שלך.">
+<title>מה ללבוש מחר?</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main class="app" id="app"><noscript>כדי לראות מה ללבוש צריך להפעיל JavaScript בדפדפן.</noscript></main>
+<div class="sr" role="status" id="live"></div>
+<dialog id="dlg" aria-labelledby="dlgt"><div class="dlg">
+  <div class="dlghead"><h2 id="dlgt">איפה?</h2><button class="x" id="dx" aria-label="סגירה"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <p class="said" id="denied" hidden>אפשר פשוט לבחור מקום.</p>
+  <label for="q">שם של עיר או יישוב</label>
+  <input id="q" type="search" autocomplete="off" enterkeyhint="search" maxlength="60">
+  <button class="btn sec" id="mine"></button>
+  <div id="res"></div>
+  <button class="link" id="wipe">מחיקת המקומות שלי</button>
+  <p class="src">המקום נשמר רק במכשיר הזה. כדי לקבל תחזית, מיקום מקורב נשלח ל-<a href="https://open-meteo.com/" lang="en" dir="ltr">Open-Meteo</a>. שמות המקומות: <a href="https://www.geonames.org/" lang="en" dir="ltr">GeoNames</a>.</p>
+</div></dialog>
+</body>
+</html>
