@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, pastDay, nightRain, round } from '../engine.js';
+import { recommend, pastDay, round } from '../engine.js';
 import { thresholds as th } from '../thresholds.js';
-import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, tonightText, greeting } from '../text.js';
+import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, greeting } from '../text.js';
 import { day } from './helpers.js';
 
 const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);
@@ -125,8 +125,14 @@ test('גשם לפני 7:00 הוא "לפנות בוקר"', () => {
   assert.equal(rainText(r.rain, r.night), 'ביום לא. לפנות בוקר כן, גשם בינוני');
   assert.equal(rainHoursText(r.rain, r.night), 'בערך בין 1:00 ל-3:00');
 });
-test('אחרי 21:00 מוצג הגשם שנשאר עד חצות', () => {
-  const d = day(); for (const h of [22, 23]) Object.assign(d[h], { rain: 1, pop: 80 });
-  assert.equal(tonightText(nightRain(d, 21, th)), 'הלילה: גשם בינוני, החל מ-22:00 בערך');
-  assert.equal(tonightText(nightRain(day(), 21, th)), '');
+test('בערב היום נמשך עד חצות', () => {
+  const d = day({ T: [22, 22, 22] }); for (const h of [22, 23]) Object.assign(d[h], { rain: 1, pop: 80 });
+  const at = (fromHour) => recommend({ hours: d, fromHour, endHour: 24, compareTo: [{ id: 'yesterday', hours: day() }] }, th);
+  const eve = at(18);
+  assert.deepEqual(eve.parts.map((p) => p.part), ['evening', 'night']);
+  assert.equal(items(eve), 'מעיל ללילה; מטריה');
+  assert.equal(rainText(eve.rain, eve.night), 'כן, גשם בינוני');
+  assert.equal(rainHoursText(eve.rain, eve.night), 'החל מ-22:00 בערך');
+  for (const h of [21, 22, 23]) { const r = at(h); assert.equal(r.status, 'ok'); assert.deepEqual(r.parts.map((p) => p.part), ['night']); assert.equal(r.comparisons[0].kind, 'same'); }
+  assert.equal(items(recommend({ hours: day({ X: 33 }).map((s) => ({ ...s, temp: 33, feels: 33 })), fromHour: 22, endHour: 24 }, th)), ''); // בלי כובע שמש בלילה
 });
