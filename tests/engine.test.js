@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, pastDay, round } from '../engine.js';
+import { recommend, pastDay, nightRain, round } from '../engine.js';
 import { thresholds as th } from '../thresholds.js';
-import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, greeting } from '../text.js';
+import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, tonightText, greeting } from '../text.js';
 import { day } from './helpers.js';
 
 const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);
@@ -104,13 +104,29 @@ test('שעה משוערת לגשם', () => {
   };
   assert.equal(at({ 14: 1 }), 'בערך ב-14:00');
   assert.equal(at({ 14: 1, 15: 2, 17: 1 }), 'בערך בין 14:00 ל-18:00');
-  assert.equal(at({ 19: 1, 20: 1 }), 'החל מ-19:00 בערך');
+  assert.equal(at({ 19: 1, 20: 1 }), 'בערך בין 19:00 ל-21:00');
   assert.equal(at({ 13: 1, 14: 1 }, { fromHour: 13 }), 'עד 15:00 בערך');
   assert.equal(at({ 8: 1, 18: 1 }), ''); // שני גשמים נפרדים: אין שעה אחת
   assert.equal(at({ 8: 0.2, 14: 3 }), 'בערך ב-14:00');
   assert.equal(at(Object.fromEntries([...Array(14)].map((_, i) => [i + 7, 1]))), '');
   assert.equal(at({ 22: 1 }), 'בערך ב-22:00'); // רק בלילה
   assert.equal(at({ 9: 2 }, { fromHour: 12 }), ''); // כבר עבר
+  assert.equal(at({ 19: 1, 20: 1, 21: 1 }), 'החל מ-19:00 בערך'); // נמשך ללילה
+  assert.equal(at({ 21: 1, 22: 1 }, { fromHour: 10 }), 'בערך בין 21:00 ל-23:00'); // עוד לא התחיל
+  assert.equal(at({ 7: 1, 8: 1 }), 'בערך בין 7:00 ל-9:00');
+  assert.equal(at({ 6: 1, 7: 1, 8: 1 }), 'עד 9:00 בערך');
   assert.equal(at({}), '');
 });
 test('ברכה לפי השעה', () => assert.deepEqual([4, 5, 11, 12, 16, 17, 20, 21].map(greeting), ['לילה טוב', 'בוקר טוב', 'בוקר טוב', 'צהריים טובים', 'צהריים טובים', 'ערב טוב', 'ערב טוב', 'לילה טוב']));
+
+test('גשם לפני 7:00 הוא "לפנות בוקר"', () => {
+  const d = day(); for (const h of [1, 2]) Object.assign(d[h], { rain: 1, pop: 80 });
+  const r = recommend({ hours: d }, th);
+  assert.equal(rainText(r.rain, r.night), 'ביום לא. לפנות בוקר כן, גשם בינוני');
+  assert.equal(rainHoursText(r.rain, r.night), 'בערך בין 1:00 ל-3:00');
+});
+test('אחרי 21:00 מוצג הגשם שנשאר עד חצות', () => {
+  const d = day(); for (const h of [22, 23]) Object.assign(d[h], { rain: 1, pop: 80 });
+  assert.equal(tonightText(nightRain(d, 21, th)), 'הלילה: גשם בינוני, החל מ-22:00 בערך');
+  assert.equal(tonightText(nightRain(day(), 21, th)), '');
+});

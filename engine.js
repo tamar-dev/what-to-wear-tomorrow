@@ -31,9 +31,11 @@ function amount(mm, hourMax, th) {
 
 /**
  * שעה משוערת לגשם, רק כשרוב הגשם יורד ברצף אחד (עם הפסקה של שעה לכל היותר).
- * spans: טווחי שעות רצופים [מ, עד). from/to = null: הרצף נוגע בקצה הטווח, ולכן לא ידוע מתי התחיל או נגמר.
+ * spans: טווחי שעות רצופים [מ, עד). from = null: כבר יורד עכשיו או התחיל לפני הטווח. to = null: נמשך אחרי הטווח.
  */
-function rainHours(hours, spans, th) {
+function rainHours(hours, spans, now, th) {
+  const wet = (s) => has(s?.rain) && s.rain >= th.rain_mm_hour && !(has(s.pop) && s.pop < th.rain_prob_maybe);
+  const maybeWet = (h) => !has(hours?.[h]?.rain) || wet(hours[h]);
   const runs = [];
   let total = 0;
   for (const [a, b] of spans) {
@@ -41,13 +43,14 @@ function rainHours(hours, spans, th) {
     for (let h = a; h < b; h++) {
       const s = hours?.[h], mm = has(s?.rain) ? s.rain : 0;
       total += mm;
-      if (mm < th.rain_mm_hour || (has(s.pop) && s.pop < th.rain_prob_maybe)) continue;
-      if (run && h - run.to <= 1) { run.to = h + 1; run.mm += mm; } else runs.push(run = { from: h, to: h + 1, mm, a, b });
+      if (!wet(s)) continue;
+      if (run && h - run.to <= 1) { run.to = h + 1; run.mm += mm; } else runs.push(run = { from: h, to: h + 1, mm });
     }
   }
   const main = runs.sort((x, y) => y.mm - x.mm)[0];
   if (!main || main.mm < total * th.rain_main_share) return null;
-  const from = main.from === main.a ? null : main.from, to = main.to === main.b ? null : main.to;
+  if (main.to - main.from >= 12) return null; // כל היום, אין שעה לציין
+  const from = (now > 0 && main.from === now) || maybeWet(main.from - 1) ? null : main.from, to = maybeWet(main.to) ? null : main.to;
   return from === null && to === null ? null : { from, to };
 }
 
@@ -128,6 +131,20 @@ export function pastDay(hours, today, th) {
   };
 }
 
+/** גשם ב-0:00 עד 7:00 ומ-21:00 עד חצות. early: רובו לפני 7:00 */
+export function nightRain(hours, fromHour, th) {
+  const early = range(hours, 0, 7, fromHour), all = [...early, ...range(hours, DAY_END, 24, fromHour)];
+  const rain = vals(all, 'rain'), mm = r1(sum(rain));
+  const night = { level: umbrellaLevel(max(vals(all, 'pop'), null), mm, th), amount: null, snow: false, hours: null, early: false, known: rain.length === all.length };
+  if (night.level !== 'no') {
+    night.amount = amount(mm, r1(max(rain, 0)), th);
+    night.snow = r1(sum(vals(all, 'snow'))) >= th.snow_cm_from;
+    night.hours = rainHours(hours, [[fromHour, 7], [Math.max(DAY_END, fromHour), 24]], fromHour, th);
+    night.early = mm > 0 && sum(vals(early, 'rain')) >= mm * th.rain_main_share;
+  }
+  return night;
+}
+
 /**
  * @param {{hours:Array, fromHour?:number, compareTo?:Array<{id:string,hours:Array}>}} input
  *   fromHour: ב"היום", השעה העגולה הנוכחית; ב"מחר", 0.
@@ -152,16 +169,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   const umbrella = umbrellaLevel(P, R, th);
 
   // --- לילה: משפיע רק על תשובת הגשם ---
-  const nightHours = [...range(hours, 0, 7, fromHour), ...range(hours, DAY_END, 24, fromHour)];
-  const nightRain = vals(nightHours, 'rain');
-  const nightKnown = nightRain.length === nightHours.length;
-  const nR = r1(sum(nightRain));
-  const night = { level: umbrellaLevel(max(vals(nightHours, 'pop'), null), nR, th), amount: null, snow: false, hours: null };
-  if (night.level !== 'no') {
-    night.hours = rainHours(hours, [[fromHour, 7], [Math.max(DAY_END, fromHour), 24]], th);
-    night.amount = amount(nR, r1(max(nightRain, 0)), th);
-    night.snow = r1(sum(vals(nightHours, 'snow'))) >= th.snow_cm_from;
-  }
+  const night = nightRain(hours, fromHour, th);
 
   // --- אזהרות ופריטים ---
   const alerts = [], items = [], notes = [];
@@ -200,7 +208,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   } else if (umbrella === 'yes') certainty = P !== null && P >= th.rain_sure_prob && !partialP ? 'yes' : 'probably_yes';
   else if (umbrella === 'maybe') certainty = 'maybe';
   else {
-    certainty = P !== null && P < th.rain_none_prob_below && R < th.rain_mm_yes && !partialP && nightKnown ? 'no' : 'probably_no';
+    certainty = P !== null && P < th.rain_none_prob_below && R < th.rain_mm_yes && !partialP && night.known ? 'no' : 'probably_no';
     if (R < th.rain_mm_yes) amt = null;
   }
   let when = null;
@@ -212,7 +220,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   const ctx = { parts, R, umbrella, certainty, night };
   return {
     status: 'ok', alerts, items, notes, parts, hottest: X, night,
-    rain: { certainty, amount: amt, when, hours: umbrella === 'no' ? null : rainHours(hours, [[Math.max(7, fromHour), DAY_END]], th) },
+    rain: { certainty, amount: amt, when, hours: umbrella === 'no' ? null : rainHours(hours, [[Math.max(7, fromHour), DAY_END]], fromHour, th) },
     comparisons: compareTo.map((c) => ({ id: c.id, ...compare(hours, c.hours, fromHour, ctx, th) })),
   };
 }
