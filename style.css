@@ -28,6 +28,8 @@ svg{display:block}
 .days small{display:block;font-size:13px;font-weight:400}
 h1{margin:6px 0 8px;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
 h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
+.hello{margin:8px 0 0;font-size:20px;font-weight:500;color:var(--soft)}
+.hello+h1{margin-top:0}
 .strip{margin:-2px 0 8px;font-size:16px;color:var(--ink);display:flex;gap:6px;align-items:center}
 .alert{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 12px;border-radius:12px;background:var(--heat);color:#fff;line-height:1.25;font-size:16px}
 .alert b{display:block;font-size:19px;font-weight:600}
@@ -55,6 +57,11 @@ h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
 .rain svg{flex:none;width:84px;height:66px}
 .rain h2{margin:0;font-size:16px;font-weight:400;color:var(--soft);line-height:1.2}
 .rain p{margin:0;font-size:23px;font-weight:600;line-height:1.18}
+.rain h3{margin:0;font-size:16px;font-weight:400;color:var(--soft);line-height:1.2}
+.rain .at{margin-top:3px;font-size:18px;font-weight:500}
+.next{margin-top:18px;padding-top:14px;border-top:2px solid var(--line);display:flex;flex-direction:column}
+.next>h2{margin:0 0 10px;font-size:24px;font-weight:600}
+.next .rack{--h:112px}
 .cmp{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:18px;font-weight:500;line-height:1.3}
 .cmp svg{flex:none} button.cmp{min-height:44px;background:none;border:0;padding:0;color:inherit;font-family:inherit;text-align:start;cursor:pointer} .pick[hidden]{display:none}
 
@@ -123,7 +130,8 @@ dialog::backdrop{background:rgba(18,48,63,.55)}
   h1{font-size:38px;margin:10px 0 14px} h1 small{font-size:22px}
   .rack{margin-inline:-40px;padding-inline:40px;--c:var(--n)!important}
   .rack li::before{inset-inline:-40px}
-  .art{--h:210px!important} .name,.rack.n3 .name{font-size:27px;margin-top:8px}
+  .next .art{--h:140px!important} .next>h2{font-size:30px} .rain .at{font-size:21px}
+  .app>.rack .art{--h:210px!important} .name,.rack.n3 .name{font-size:27px;margin-top:8px}
   .facts{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center;margin-top:10px}
   .rain svg{width:112px;height:88px} .rain p{font-size:27px} .cmp{font-size:21px;margin:0}
   .adv{padding:22px 26px} .alert{align-self:flex-start;padding-inline:18px}

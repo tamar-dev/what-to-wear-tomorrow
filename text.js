@@ -26,6 +26,17 @@ export function rainText({ certainty, amount }, night) {
   return dry + (a ? `. ואם יירד, ${a}` : '');
 }
 
+/** שעה משוערת, או '' כשאין שעה ברורה */
+export function rainHoursText(rain, night) {
+  const day = !['no', 'probably_no'].includes(rain.certainty), h = day ? rain.hours : night.hours;
+  if (!h) return '';
+  if (h.from === null) return `עד ${h.to}:00 בערך`;
+  if (h.to === null) return `החל מ-${h.from}:00 בערך`;
+  return h.to - h.from === 1 ? `בערך ב-${h.from}:00` : `בערך בין ${h.from}:00 ל-${h.to}:00`;
+}
+
+export const greeting = (hour) => (hour < 5 || hour >= 21 ? 'לילה טוב' : hour < 12 ? 'בוקר טוב' : hour < 17 ? 'צהריים טובים' : 'ערב טוב');
+
 export function noteTexts(r) {
   const out = [], { certainty, when } = r.rain, snow = certainty.endsWith('snow');
   if (when) {

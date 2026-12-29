@@ -29,6 +29,28 @@ function amount(mm, hourMax, th) {
   return 'drops';
 }
 
+/**
+ * שעה משוערת לגשם, רק כשרוב הגשם יורד ברצף אחד (עם הפסקה של שעה לכל היותר).
+ * spans: טווחי שעות רצופים [מ, עד). from/to = null: הרצף נוגע בקצה הטווח, ולכן לא ידוע מתי התחיל או נגמר.
+ */
+function rainHours(hours, spans, th) {
+  const runs = [];
+  let total = 0;
+  for (const [a, b] of spans) {
+    let run = null;
+    for (let h = a; h < b; h++) {
+      const s = hours?.[h], mm = has(s?.rain) ? s.rain : 0;
+      total += mm;
+      if (mm < th.rain_mm_hour || (has(s.pop) && s.pop < th.rain_prob_maybe)) continue;
+      if (run && h - run.to <= 1) { run.to = h + 1; run.mm += mm; } else runs.push(run = { from: h, to: h + 1, mm, a, b });
+    }
+  }
+  const main = runs.sort((x, y) => y.mm - x.mm)[0];
+  if (!main || main.mm < total * th.rain_main_share) return null;
+  const from = main.from === main.a ? null : main.from, to = main.to === main.b ? null : main.to;
+  return from === null && to === null ? null : { from, to };
+}
+
 /** P === null: אין הסתברות, מחליטים לפי כמות */
 function umbrellaLevel(P, R, th) {
   if (P === null) return R >= th.rain_mm_alone ? 'yes' : R >= th.rain_mm_yes ? 'maybe' : 'no';
@@ -134,8 +156,9 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   const nightRain = vals(nightHours, 'rain');
   const nightKnown = nightRain.length === nightHours.length;
   const nR = r1(sum(nightRain));
-  const night = { level: umbrellaLevel(max(vals(nightHours, 'pop'), null), nR, th), amount: null, snow: false };
+  const night = { level: umbrellaLevel(max(vals(nightHours, 'pop'), null), nR, th), amount: null, snow: false, hours: null };
   if (night.level !== 'no') {
+    night.hours = rainHours(hours, [[fromHour, 7], [Math.max(DAY_END, fromHour), 24]], th);
     night.amount = amount(nR, r1(max(nightRain, 0)), th);
     night.snow = r1(sum(vals(nightHours, 'snow'))) >= th.snow_cm_from;
   }
@@ -189,7 +212,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   const ctx = { parts, R, umbrella, certainty, night };
   return {
     status: 'ok', alerts, items, notes, parts, hottest: X, night,
-    rain: { certainty, amount: amt, when },
+    rain: { certainty, amount: amt, when, hours: umbrella === 'no' ? null : rainHours(hours, [[Math.max(7, fromHour), DAY_END]], th) },
     comparisons: compareTo.map((c) => ({ id: c.id, ...compare(hours, c.hours, fromHour, ctx, th) })),
   };
 }

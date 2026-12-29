@@ -22,5 +22,7 @@ export const thresholds = Object.freeze({
   same_delta: 1,
   much_delta_from: 5,
   flip_from: 3,
-  default_tomorrow_from: 12, // מאיזו שעה נפתחים על "מחר"
+  rain_mm_hour: 0.1, // משעה כזאת נספר "יורד גשם" כשמחפשים שעה משוערת
+  rain_main_share: 0.8, // איזה חלק מהגשם צריך לרדת ברצף אחד כדי לציין שעה
+  evening_from: 17, // מאיזו שעה מוצג גם "מחר" מתחת ל"היום"
 });
