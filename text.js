@@ -40,11 +40,18 @@ export function noteTexts(r) {
   return out;
 }
 
-/** day: 'today' | 'yesterday' | שם יום ("יום רביעי") ליום מלפני שבוע */
-export function dayWords(id, weekday) {
+const RAIN_SHORT = { drops: 'טיפות', light: 'חלש', medium: 'בינוני', heavy: 'הרבה' };
+export const pastRain = (d) => (!d?.rainKnown ? '–' : RAIN_SHORT[d.rain] ?? 'לא');
+/** איך היה היום ההוא לעומת היום */
+export function pastDelta(d) {
+  if (!d || d.delta === null) return 'אין נתונים';
+  return d.same ? 'דומה' : `${Math.abs(d.delta)}° יותר ${d.delta < 0 ? 'קר' : 'חם'}`;
+}
+
+/** id: 'today' | 'yesterday' */
+export function dayWords(id) {
   if (id === 'today') return { button: 'היום', from: 'מהיום', like: 'כמו היום' };
-  if (id === 'yesterday') return { button: 'אתמול', from: 'מאתמול', like: 'כמו אתמול' };
-  return { button: 'לפני שבוע', from: `מ${weekday} שעבר`, like: `כמו ${weekday} שעבר` };
+  return { button: 'אתמול', from: 'מאתמול', like: 'כמו אתמול' };
 }
 export function compareText(c, w) {
   switch (c.kind) {

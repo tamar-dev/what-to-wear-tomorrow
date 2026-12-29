@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, round } from '../engine.js';
+import { recommend, pastDay, round } from '../engine.js';
 import { thresholds as th } from '../thresholds.js';
-import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords } from '../text.js';
+import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta } from '../text.js';
 import { day } from './helpers.js';
 
 const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);
@@ -86,3 +86,13 @@ test('השוואה', () => {
   assert.equal(cmp({ Pn: 80, Rn: 2 }, { R: [2, 0, 0] }).rain, null);
 });
 test('הערות', () => assert.deepEqual(noteTexts(run(SPEC[6][1])), ['כדאי בגד קל מתחת.']));
+test('טבלת השבוע: כל יום לעומת היום', () => {
+  const p = (a, b) => pastDay(a && day(a), day(b), th);
+  const warm = p({ T: [15, 20, 17] }, { T: [11, 16, 13] });
+  assert.deepEqual(warm.feels, [15, 20, 17]);
+  assert.equal(pastDelta(warm), '4° יותר חם'); assert.equal(pastRain(warm), 'לא');
+  const cold = p({ T: [8, 12, 9], R: [1, 2, 0] }, { T: [11, 15, 12] });
+  assert.equal(pastDelta(cold), '3° יותר קר'); assert.equal(pastRain(cold), 'בינוני');
+  assert.equal(pastDelta(p({ T: [12, 16, 13] }, { T: [11, 16, 13] })), 'דומה');
+  assert.equal(p(null, {}), null); assert.equal(pastDelta(null), 'אין נתונים'); assert.equal(pastRain(null), '–');
+});

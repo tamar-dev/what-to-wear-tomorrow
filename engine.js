@@ -87,6 +87,26 @@ function compare(hours, base, start, ctx, th) {
 }
 
 /**
+ * יום שלם (7:00 עד 21:00) לעומת היום. delta > 0: היום ההוא היה חם יותר מהיום.
+ * null = חסרים נתונים. rain: null = יבש.
+ */
+export function pastDay(hours, today, th) {
+  const parts = summarize(hours, 0);
+  if (!parts) return null;
+  const a = range(hours, 7, DAY_END, 0), b = range(today, 7, DAY_END, 0);
+  const pairs = a.map((h, i) => [h?.feels, b[i]?.feels]).filter(([x, y]) => has(x) && has(y));
+  const delta = pairs.length < a.length - 2 ? null : round(r1(sum(pairs.map(([x, y]) => x - y)) / pairs.length));
+  const rain = vals(a, 'rain'), mm = r1(sum(rain));
+  return {
+    feels: parts.map((p) => p.feels),
+    rainKnown: rain.length === a.length,
+    rain: mm > 0 ? amount(mm, r1(max(rain, 0)), th) : null,
+    delta,
+    same: delta !== null && Math.abs(delta) <= th.same_delta,
+  };
+}
+
+/**
  * @param {{hours:Array, fromHour?:number, compareTo?:Array<{id:string,hours:Array}>}} input
  *   fromHour: ב"היום", השעה העגולה הנוכחית; ב"מחר", 0.
  */

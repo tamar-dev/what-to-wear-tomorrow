@@ -1,9 +1,9 @@
 import { thresholds as th } from './thresholds.js';
-import { recommend, DAY_END } from './engine.js';
+import { recommend, pastDay, DAY_END } from './engine.js';
 import { fetchWeather, localTime, addDays } from './weather.js';
 import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js';
 import { load, save, wipe } from './store.js';
-import { ALERT, PART, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail } from './text.js';
+import { ALERT, PART, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta } from './text.js';
 import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, rainArt, thermo } from './art.js';
 
 const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
@@ -38,7 +38,7 @@ function view() {
   const auto = now.hour < th.default_tomorrow_from ? 'today' : 'tomorrow';
   const id = late ? 'tomorrow' : state.chosenDay ?? auto;
   const date = id === 'today' ? now.date : addDays(now.date, 1);
-  const refs = [...(id === 'tomorrow' ? [{ id: 'today', date: now.date }] : []), { id: 'yesterday', date: addDays(now.date, -1) }, { id: 'week', date: addDays(date, -7) }];
+  const refs = [...(id === 'tomorrow' ? [{ id: 'today', date: now.date }] : []), { id: 'yesterday', date: addDays(now.date, -1) }];
   const result = recommend({ hours: days[date], fromHour: id === 'today' ? now.hour : 0, compareTo: refs.map((r) => ({ id: r.id, hours: days[r.date] })) }, th);
   return { id, date, late, now, refs, result };
 }
@@ -137,6 +137,19 @@ function tableHtml(r) {
   </tbody></table><p>הכי חם: ${num(r.hottest, '°')}</p>`;
 }
 
+/** שבעת הימים שעברו, כל אחד לעומת היום. תמיד ימים שלמים, גם כשמוצג "מחר". */
+function weekHtml(today) {
+  const { days } = state.data;
+  const row = (date, isToday) => {
+    const d = pastDay(days[date], days[today], th);
+    const name = isToday ? 'היום' : weekday(date).replace('יום ', '');
+    return `<tr${isToday ? ' class="now"' : ''}><th scope="row">${name}<small>${dateFmt(date, { day: 'numeric', month: 'numeric' })}</small></th>${[0, 1, 2].map((i) => `<td>${num(d ? d.feels[i] : null, '°')}</td>`).join('')}<td>${pastRain(d)}</td><td>${isToday ? '' : pastDelta(d)}</td></tr>`;
+  };
+  return `<table class="week" aria-labelledby="wt"><thead><tr><th scope="col">יום</th>${Object.values(PART).map((p) => `<th scope="col">${p}</th>`).join('')}<th scope="col">גשם</th><th scope="col">לעומת היום</th></tr></thead><tbody>
+  ${row(today, true)}${[1, 2, 3, 4, 5, 6, 7].map((n) => row(addDays(today, -n), false)).join('')}</tbody></table>
+  <p class="fine">המעלות הן "מרגיש כמו". ההשוואה היא לפי הממוצע בין 7:00 ל-21:00.</p>`;
+}
+
 function render(focus = false) {
   const v = view(), r = v.result;
   if (r.status !== 'ok') return problem();
@@ -146,7 +159,7 @@ function render(focus = false) {
   const active = document.activeElement?.id;
   const p = state.place, name = p.mine ? 'המיקום שלי' : esc(p.name), dayName = v.id === 'today' ? 'היום' : 'מחר';
   const cmp = r.comparisons.find((c) => c.id === state.compareId) ?? r.comparisons[0];
-  const words = (id) => dayWords(id, weekday(v.date));
+  const week = state.compareId === 'week', words = dayWords;
   const updated = new Date(state.data.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const deviceDate = localTime(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone).date;
   const notes = noteTexts(r), rain = rainText(r.rain, r.night);
@@ -160,13 +173,14 @@ function render(focus = false) {
   ${r.alerts.map(alertHtml).join('')}
   ${rackHtml(r.items, r.alerts.length)}
   <div class="facts"><section class="rain">${rainDrawing(r.rain, r.night)}<div><h2>${v.id === 'today' ? 'יש גשם?' : 'יהיה גשם?'}</h2><p>${rain}</p></div></section>
-  <div><button class="cmp" id="cb" aria-expanded="${state.pickOpen}" aria-controls="pk">${thermo(thermoLevel(cmp.kind))}<span>${compareText(cmp, words(cmp.id))}</span>${DOWN}</button>
-  <div class="pick" id="pk" role="group" aria-label="להשוות ליום אחר" ${state.pickOpen ? '' : 'hidden'}>${r.comparisons.map((c) => `<button id="c-${c.id}" data-c="${c.id}" aria-pressed="${c === cmp}">${words(c.id).button}</button>`).join('')}</div></div></div>
+  <div><button class="cmp" id="cb" aria-expanded="${state.pickOpen}" aria-controls="pk">${week ? '' : thermo(thermoLevel(cmp.kind))}<span>${week ? 'השבוע שעבר לעומת היום' : compareText(cmp, words(cmp.id))}</span>${DOWN}</button>
+  <div class="pick" id="pk" role="group" aria-label="להשוות ליום אחר" ${state.pickOpen ? '' : 'hidden'}>${r.comparisons.map((c) => `<button id="c-${c.id}" data-c="${c.id}" aria-pressed="${!week && c === cmp}">${words(c.id).button}</button>`).join('')}<button id="c-week" data-c="week" aria-pressed="${week}">שבוע שעבר</button></div></div></div>
+  ${week && state.pickOpen ? `<section class="adv weekbox"><h2 id="wt">השבוע שעבר לעומת היום</h2>${weekHtml(v.now.date)}</section>` : ''}
   <button class="advbtn" id="ab" aria-expanded="${state.advanced}" aria-controls="adv">למתקדמים${DOWN}</button>
   <div class="adv" id="adv" ${state.advanced ? '' : 'hidden'}>
     ${notes.length ? `<section><h2>כדאי לדעת</h2><ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul></section>` : ''}
     <section><h2 id="tt">לפי שעות היום</h2>${tableHtml(r)}</section>
-    <section><h2>השוואה</h2><p>${compareDetail(cmp, words(cmp.id))}</p></section>
+    ${week ? '' : `<section><h2>השוואה</h2><p>${compareDetail(cmp, words(cmp.id))}</p></section>`}
     <section class="fine"><p>בוקר: מ-7:00 עד 10:00. צהריים: עד 17:00. ערב: עד 21:00.${v.id === 'today' ? ' להיום מחשבים רק את השעות שנשארו.' : ''}</p><p>נתוני הימים שעברו הם הערכה של מודל מזג אוויר.</p><p>עודכן ב-${updated}.</p></section>
   </div>
   <p class="credit"><a href="https://open-meteo.com/" dir="ltr" lang="en">Weather data by Open-Meteo.com</a></p>`;
@@ -180,7 +194,7 @@ function render(focus = false) {
     };
   }
   $('#cb').onclick = () => { state.pickOpen = !state.pickOpen; render(); };
-  app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { state.compareId = b.dataset.c; render(); say(compareText(r.comparisons.find((c) => c.id === state.compareId), words(state.compareId))); }; });
+  app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { state.compareId = b.dataset.c; render(); say(state.compareId === 'week' ? 'מוצגת טבלה: השבוע שעבר לעומת היום' : compareText(r.comparisons.find((c) => c.id === state.compareId), words(state.compareId))); }; });
   $('#ab').onclick = () => { state.advanced = !state.advanced; save('adv', state.advanced); render(); };
 
   if (focus) app.querySelector('h1').focus();
