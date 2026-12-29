@@ -12,6 +12,7 @@ export const ALERT = {
 export const itemName = (i) => (i.id === 'umbrella' ? (i.small ? 'מטריה קטנה' : 'מטריה') : NAME[i.id]);
 export const itemParts = (i) => (i.parts?.length ? i.parts.map((p) => 'ל' + PART[p]).join(' ו') : '');
 
+const nightWord = (n) => (n.early ? 'לפנות בוקר' : 'בלילה');
 export function rainText({ certainty, amount }, night) {
   const a = AMOUNT[amount];
   const dry = certainty === 'no' ? 'לא' : 'כנראה לא';
@@ -22,29 +23,56 @@ export function rainText({ certainty, amount }, night) {
     case 'snow': return 'כן, צפוי שלג' + (a ? `, וגם ${a}` : '');
     case 'maybe_snow': return 'ייתכן שלג' + (a ? `, וגם ${a}` : '');
   }
-  if (night.level !== 'no') return `ביום ${dry}. בלילה ${night.level === 'yes' ? 'כן' : 'אולי'}, ${night.snow ? 'שלג' : AMOUNT[night.amount]}`;
+  if (night.level !== 'no') return `ביום ${dry}. ${nightWord(night)} ${night.level === 'yes' ? 'כן' : 'אולי'}, ${night.snow ? 'שלג' : AMOUNT[night.amount]}`;
   return dry + (a ? `. ואם יירד, ${a}` : '');
 }
 
+/** שעה משוערת, או '' כשאין שעה ברורה */
+export function rainHoursText(rain, night) {
+  const day = !['no', 'probably_no'].includes(rain.certainty), h = day ? rain.hours : night.hours;
+  return hoursText(h);
+}
+function hoursText(h) {
+  if (!h) return '';
+  if (h.from === null) return `עד ${h.to}:00 בערך`;
+  if (h.to === null) return `החל מ-${h.from}:00 בערך`;
+  return h.to - h.from === 1 ? `בערך ב-${h.from}:00` : `בערך בין ${h.from}:00 ל-${h.to}:00`;
+}
+
+/** אחרי 21:00: מה עוד צפוי עד חצות, או '' */
+export function tonightText(n) {
+  if (n.level === 'no') return '';
+  return ['הלילה: ' + (n.level === 'maybe' ? 'אולי ' : '') + (n.snow ? 'שלג' : AMOUNT[n.amount]), hoursText(n.hours)].filter(Boolean).join(', ');
+}
+
+export const greeting = (hour) => (hour < 5 || hour >= 21 ? 'לילה טוב' : hour < 12 ? 'בוקר טוב' : hour < 17 ? 'צהריים טובים' : 'ערב טוב');
+
 export function noteTexts(r) {
   const out = [], { certainty, when } = r.rain, snow = certainty.endsWith('snow');
-  if (when) {
+  if (when && !r.rain.hours) {
     const at = when === 'all_day' ? 'לאורך היום' : `בעיקר ב${PART[when]}`;
     out.push(certainty.startsWith('maybe') ? `אם יירד ${snow ? 'שלג' : 'גשם'}: ${at}.` : `${snow ? 'השלג' : 'הגשם'}: ${at}.`);
   }
   if (r.night.level !== 'no' && !['no', 'probably_no'].includes(certainty)) {
-    out.push(`בלילה ${r.night.level === 'yes' ? 'צפוי גם' : 'אולי גם'} ${r.night.snow ? 'שלג' : 'גשם'}.`);
+    out.push(`${nightWord(r.night)} ${r.night.level === 'yes' ? 'צפוי גם' : 'אולי גם'} ${r.night.snow ? 'שלג' : 'גשם'}.`);
   }
   if (r.notes.includes('light_under')) out.push('כדאי בגד קל מתחת.');
   if (r.notes.includes('light_clothes')) out.push('כדאי בגד קל.');
   return out;
 }
 
-/** day: 'today' | 'yesterday' | שם יום ("יום רביעי") ליום מלפני שבוע */
-export function dayWords(id, weekday) {
+const RAIN_SHORT = { drops: 'טיפות', light: 'חלש', medium: 'בינוני', heavy: 'הרבה' };
+export const pastRain = (d) => (!d?.rainKnown ? '–' : RAIN_SHORT[d.rain] ?? 'לא');
+/** איך היה היום ההוא לעומת היום */
+export function pastDelta(d) {
+  if (!d || d.delta === null) return 'אין נתונים';
+  return d.same ? 'דומה' : `${Math.abs(d.delta)}° יותר ${d.delta < 0 ? 'קר' : 'חם'}`;
+}
+
+/** id: 'today' | 'yesterday' */
+export function dayWords(id) {
   if (id === 'today') return { button: 'היום', from: 'מהיום', like: 'כמו היום' };
-  if (id === 'yesterday') return { button: 'אתמול', from: 'מאתמול', like: 'כמו אתמול' };
-  return { button: 'לפני שבוע', from: `מ${weekday} שעבר`, like: `כמו ${weekday} שעבר` };
+  return { button: 'אתמול', from: 'מאתמול', like: 'כמו אתמול' };
 }
 export function compareText(c, w) {
   switch (c.kind) {
