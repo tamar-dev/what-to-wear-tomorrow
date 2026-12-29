@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, round } from '../docs/engine.js';
-import { thresholds as th } from '../docs/thresholds.js';
-import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords } from '../docs/text.js';
+import { recommend, round } from '../engine.js';
+import { thresholds as th } from '../thresholds.js';
+import { itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords } from '../text.js';
 import { day } from './helpers.js';
 
 const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);

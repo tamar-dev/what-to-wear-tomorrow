@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, localTime, addDays, forecastUrl } from '../docs/weather.js';
-import { parsePlaces, spellings, localPlaces } from '../docs/place.js';
+import { normalize, localTime, addDays, forecastUrl } from '../weather.js';
+import { parsePlaces, spellings, localPlaces } from '../place.js';
 
 const TZ = 'Asia/Jerusalem', HOUR = 3600;
 function api(startIso, n, tz = TZ) {
