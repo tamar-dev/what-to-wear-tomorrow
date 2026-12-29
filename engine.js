@@ -8,6 +8,7 @@ export const PARTS = [
   { id: 'evening', from: 17, to: 21, pick: Math.min },
 ];
 export const DAY_END = 21;
+const NIGHT = { id: 'night', from: DAY_END, to: 24, pick: Math.min }; // רק כש-endHour הוא 24
 
 /** עיגול לשלם, חצי מתרחק מאפס (Math.round לא מתאים לשליליים) */
 export const round = (x) => (Math.sign(x) * Math.round(Math.abs(x))) || 0;
@@ -63,9 +64,9 @@ function umbrellaLevel(P, R, th) {
 }
 
 /** סיכום טמפרטורה וגשם לכל חלק יום שנותר. null = חסרים נתונים. */
-function summarize(hours, start) {
+function summarize(hours, start, end = DAY_END) {
   const parts = [];
-  for (const p of PARTS) {
+  for (const p of end > DAY_END ? [...PARTS, NIGHT] : PARTS) {
     const hs = range(hours, p.from, p.to, start);
     if (!hs.length) continue;
     const feels = vals(hs, 'feels');
@@ -83,11 +84,11 @@ function summarize(hours, start) {
   return parts;
 }
 
-function compare(hours, base, start, ctx, th) {
-  const a = range(hours, 7, DAY_END, start);
-  const b = range(base, 7, DAY_END, start);
+function compare(hours, base, start, end, ctx, th) {
+  const a = range(hours, 7, end, start);
+  const b = range(base, 7, end, start);
   const pairs = a.map((h, i) => [h?.feels, b[i]?.feels]).filter(([x, y]) => has(x) && has(y));
-  const baseParts = summarize(base, start);
+  const baseParts = summarize(base, start, end);
   if (!baseParts || pairs.length < a.length - 2) return { kind: 'none' };
   const delta = round(r1(sum(pairs.map(([x, y]) => x - y)) / pairs.length));
   const diff = (id) => {
@@ -131,27 +132,28 @@ export function pastDay(hours, today, th) {
   };
 }
 
-/** גשם ב-0:00 עד 7:00 ומ-21:00 עד חצות. early: רובו לפני 7:00 */
-export function nightRain(hours, fromHour, th) {
-  const early = range(hours, 0, 7, fromHour), all = [...early, ...range(hours, DAY_END, 24, fromHour)];
+/** גשם מחוץ לשעות היום: ב-0:00 עד 7:00 ומ-end עד חצות. early: רובו לפני 7:00 */
+function nightRain(hours, fromHour, end, th) {
+  const early = range(hours, 0, 7, fromHour), all = [...early, ...range(hours, end, 24, fromHour)];
   const rain = vals(all, 'rain'), mm = r1(sum(rain));
   const night = { level: umbrellaLevel(max(vals(all, 'pop'), null), mm, th), amount: null, snow: false, hours: null, early: false, known: rain.length === all.length };
   if (night.level !== 'no') {
     night.amount = amount(mm, r1(max(rain, 0)), th);
     night.snow = r1(sum(vals(all, 'snow'))) >= th.snow_cm_from;
-    night.hours = rainHours(hours, [[fromHour, 7], [Math.max(DAY_END, fromHour), 24]], fromHour, th);
+    night.hours = rainHours(hours, [[fromHour, 7], [Math.max(end, fromHour), 24]], fromHour, th);
     night.early = mm > 0 && sum(vals(early, 'rain')) >= mm * th.rain_main_share;
   }
   return night;
 }
 
 /**
- * @param {{hours:Array, fromHour?:number, compareTo?:Array<{id:string,hours:Array}>}} input
+ * @param {{hours:Array, fromHour?:number, endHour?:number, compareTo?:Array<{id:string,hours:Array}>}} input
  *   fromHour: ב"היום", השעה העגולה הנוכחית; ב"מחר", 0.
+ *   endHour: סוף היום. 21, או 24 כש"היום" מוצג בערב.
  */
-export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
-  const day = range(hours, 7, DAY_END, fromHour);
-  const parts = day.length ? summarize(hours, fromHour) : null;
+export function recommend({ hours, fromHour = 0, endHour = DAY_END, compareTo = [] }, th) {
+  const day = range(hours, 7, endHour, fromHour);
+  const parts = day.length ? summarize(hours, fromHour, endHour) : null;
   if (!parts || parts.some((p) => p.rainMm === null)) return { status: 'no_data' };
 
   // --- נתוני היום ---
@@ -169,7 +171,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   const umbrella = umbrellaLevel(P, R, th);
 
   // --- לילה: משפיע רק על תשובת הגשם ---
-  const night = nightRain(hours, fromHour, th);
+  const night = nightRain(hours, fromHour, endHour, th);
 
   // --- אזהרות ופריטים ---
   const alerts = [], items = [], notes = [];
@@ -195,7 +197,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   if (umbrella !== 'no') {
     items.push({ id: 'umbrella', level: umbrella, small: umbrella === 'maybe' && !['medium', 'heavy'].includes(rainAmount), parts: null });
   }
-  if (X >= th.hot_from || (UV >= th.uv_from && umbrella !== 'yes' && T.some((t) => t >= th.sweater_below))) items.push({ id: 'sun', parts: null });
+  if (fromHour < DAY_END && (X >= th.hot_from || (UV >= th.uv_from && umbrella !== 'yes' && T.some((t) => t >= th.sweater_below)))) items.push({ id: 'sun', parts: null });
   if (T.some((t) => t < th.very_cold_below)) items.push({ id: 'warm', parts: partIds((i) => T[i] < th.very_cold_below) });
   if (X >= th.hot_from) notes.push(items.some((i) => i.id === 'sweater' || i.id === 'coat') ? 'light_under' : 'light_clothes');
 
@@ -220,7 +222,7 @@ export function recommend({ hours, fromHour = 0, compareTo = [] }, th) {
   const ctx = { parts, R, umbrella, certainty, night };
   return {
     status: 'ok', alerts, items, notes, parts, hottest: X, night,
-    rain: { certainty, amount: amt, when, hours: umbrella === 'no' ? null : rainHours(hours, [[Math.max(7, fromHour), DAY_END]], fromHour, th) },
-    comparisons: compareTo.map((c) => ({ id: c.id, ...compare(hours, c.hours, fromHour, ctx, th) })),
+    rain: { certainty, amount: amt, when, hours: umbrella === 'no' ? null : rainHours(hours, [[Math.max(7, fromHour), endHour]], fromHour, th) },
+    comparisons: compareTo.map((c) => ({ id: c.id, ...compare(hours, c.hours, fromHour, endHour, ctx, th) })),
   };
 }

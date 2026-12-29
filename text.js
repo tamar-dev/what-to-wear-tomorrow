@@ -1,5 +1,5 @@
 // מזהים -> נוסח עברי. אין כאן ספים.
-export const PART = { morning: 'בוקר', noon: 'צהריים', evening: 'ערב' };
+export const PART = { morning: 'בוקר', noon: 'צהריים', evening: 'ערב', night: 'לילה' };
 const AMOUNT = { drops: 'כמה טיפות', light: 'גשם חלש', medium: 'גשם בינוני', heavy: 'הרבה גשם' };
 const NAME = { coat: 'מעיל', sweater: 'סוודר', sun: 'כובע ומים', warm: 'כובע וכפפות', boots: 'נעליים אטומות' };
 export const ALERT = {
@@ -37,12 +37,6 @@ function hoursText(h) {
   if (h.from === null) return `עד ${h.to}:00 בערך`;
   if (h.to === null) return `החל מ-${h.from}:00 בערך`;
   return h.to - h.from === 1 ? `בערך ב-${h.from}:00` : `בערך בין ${h.from}:00 ל-${h.to}:00`;
-}
-
-/** אחרי 21:00: מה עוד צפוי עד חצות, או '' */
-export function tonightText(n) {
-  if (n.level === 'no') return '';
-  return ['הלילה: ' + (n.level === 'maybe' ? 'אולי ' : '') + (n.snow ? 'שלג' : AMOUNT[n.amount]), hoursText(n.hours)].filter(Boolean).join(', ');
 }
 
 export const greeting = (hour) => (hour < 5 || hour >= 21 ? 'לילה טוב' : hour < 12 ? 'בוקר טוב' : hour < 17 ? 'צהריים טובים' : 'ערב טוב');

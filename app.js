@@ -1,9 +1,9 @@
 import { thresholds as th } from './thresholds.js';
-import { recommend, pastDay, nightRain, DAY_END } from './engine.js';
+import { recommend, pastDay, PARTS, DAY_END } from './engine.js';
 import { fetchWeather, localTime, addDays } from './weather.js';
 import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js';
 import { load, save, wipe } from './store.js';
-import { ALERT, PART, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, rainHoursText, tonightText, greeting } from './text.js';
+import { ALERT, PART, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, rainHoursText, greeting } from './text.js';
 import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, rainArt, thermo } from './art.js';
 
 const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
@@ -19,7 +19,7 @@ const say = (t) => { clearTimeout(sayTimer); $('#live').textContent = ''; sayTim
 const state = {
   place: load('place'),
   data: load('data'), // { lat, lon, at, timeZone, days }
-  chosenDay: null, // null = היום, ואחרי 21:00 מחר. בחירה ידנית: 'today' / 'tomorrow'
+  chosenDay: null, // null = היום. בחירה ידנית: 'today' / 'tomorrow'
   compareId: null, // null = ברירת המחדל
   pickOpen: false,
   weekOpen: false,
@@ -35,19 +35,18 @@ const usable = () => state.data && samePlace(state.data, state.place) && Date.no
 function view() {
   const { timeZone, days } = state.data;
   const now = localTime(Date.now(), timeZone);
-  const late = now.hour >= DAY_END;
-  const id = late ? 'tomorrow' : state.chosenDay ?? 'today';
+  const id = state.chosenDay ?? 'today';
   const date = id === 'today' ? now.date : addDays(now.date, 1);
   const refs = [...(id === 'tomorrow' ? [{ id: 'today', date: now.date }] : []), { id: 'yesterday', date: addDays(now.date, -1) }];
-  const result = recommend({ hours: days[date], fromHour: id === 'today' ? now.hour : 0, compareTo: refs.map((r) => ({ id: r.id, hours: days[r.date] })) }, th);
+  const tillMidnight = id === 'today' && now.hour >= th.evening_from; // היום נגמר בחצות
+  const result = recommend({ hours: days[date], fromHour: id === 'today' ? now.hour : 0, endHour: tillMidnight ? 24 : DAY_END, compareTo: refs.map((r) => ({ id: r.id, hours: days[r.date] })) }, th);
   // מהערב: גם מחר, מתחת להיום
   let next = null;
-  if (id === 'today' && now.hour >= th.evening_from) {
+  if (tillMidnight) {
     const d = addDays(now.date, 1), t = recommend({ hours: days[d], compareTo: [{ id: 'today', hours: days[now.date] }] }, th);
     if (t.status === 'ok') next = { date: d, result: t };
   }
-  const tonight = late ? tonightText(nightRain(days[now.date], now.hour, th)) : '';
-  return { id, date, late, now, refs, result, next, tonight };
+  return { id, date, now, refs, result, next, tillMidnight };
 }
 
 async function refresh({ quiet = false, fallback = null } = {}) {
@@ -106,7 +105,7 @@ async function useMine() {
 }
 
 // ---------- מסכים ----------
-const tag = (t) => (t ? `<span class="for">${t === 'לערב' ? MOON : SUN}${t}</span>` : '');
+const tag = (t) => (t ? `<span class="for">${/^ל(ערב|לילה)$/.test(t) ? MOON : SUN}${t}</span>` : '');
 function itemHtml(i) {
   const maybe = i.level === 'maybe';
   return `<li><div class="art ${maybe ? 'maybe-art' : ''}">${ART[maybe ? 'maybe' : i.id === 'umbrella' ? 'umb' : i.id]}</div><span class="name">${itemName(i)}</span>${tag(itemParts(i))}${maybe ? '<span class="maybe-tag"><span aria-hidden="true">?</span>אולי</span>' : ''}</li>`;
@@ -164,7 +163,7 @@ function weekHtml(today) {
     const name = isToday ? 'היום כולו' : weekday(date).replace('יום ', '');
     return `<tr${isToday ? ' class="now"' : ''}><th scope="row">${name}<small>${dateFmt(date, { day: 'numeric', month: 'numeric' })}</small></th>${[0, 1, 2].map((i) => `<td>${num(d ? d.feels[i] : null, '°')}</td>`).join('')}<td>${pastRain(d)}</td><td>${isToday ? '' : pastDelta(d)}</td></tr>`;
   };
-  return `<table class="week" aria-labelledby="wt"><thead><tr><th scope="col">יום</th>${Object.values(PART).map((p) => `<th scope="col">${p}</th>`).join('')}<th scope="col">גשם</th><th scope="col">לעומת היום</th></tr></thead><tbody>
+  return `<table class="week" aria-labelledby="wt"><thead><tr><th scope="col">יום</th>${PARTS.map((p) => `<th scope="col">${PART[p.id]}</th>`).join('')}<th scope="col">גשם</th><th scope="col">לעומת היום</th></tr></thead><tbody>
   ${row(today, true)}${[1, 2, 3, 4, 5, 6, 7].map((n) => row(addDays(today, -n), false)).join('')}</tbody></table>
   <p class="fine">המעלות הן "מרגיש כמו". הגשם וההשוואה הם לפי היום כולו, מ-7:00 עד 21:00. גשם בלילה לא נספר.</p>`;
 }
@@ -186,12 +185,11 @@ function render(focus = false) {
 
   app.innerHTML = `
   <div class="top"><button class="place" id="pl" aria-label="${name}, החלפת מקום">${PIN}<span>${name}</span></button>
-  <div class="days" role="group" aria-label="איזה יום?"><button id="d-today" aria-pressed="${v.id === 'today'}" ${v.late ? 'aria-disabled="true"' : ''}>היום${v.late ? '<small>כבר נגמר</small>' : ''}</button><button id="d-tomorrow" aria-pressed="${v.id === 'tomorrow'}">מחר</button></div></div>
+  <div class="days" role="group" aria-label="איזה יום?"><button id="d-today" aria-pressed="${v.id === 'today'}">היום</button><button id="d-tomorrow" aria-pressed="${v.id === 'tomorrow'}">מחר</button></div></div>
   <p class="hello">${greeting(device.hour)}</p>
   <h1 tabindex="-1">${dayName}, ${weekday(v.date)} <small>${dateFmt(v.date, { day: 'numeric', month: 'long' })}</small></h1>
   ${state.stale ? `<p class="strip">${NONET}${state.stale} עודכן ב-${updated}</p>` : ''}
   ${v.now.date !== device.date ? `<p class="strip">שם עכשיו ${weekday(v.now.date)}</p>` : ''}
-  ${v.tonight ? `<p class="tonight">${MOON}${v.tonight}</p>` : ''}
   ${r.alerts.map(alertHtml).join('')}
   ${rackHtml(r.items, r.alerts.length)}
   <div class="facts">${rainHtml(r, v.id === 'tomorrow' ? 'יהיה גשם?' : r.rain.hours?.from ? 'יהיה גשם היום?' : 'יש גשם?')}
@@ -202,9 +200,9 @@ function render(focus = false) {
   <button class="advbtn" id="ab" aria-expanded="${state.advanced}" aria-controls="adv">למתקדמים${DOWN}</button>
   <div class="adv" id="adv" ${state.advanced ? '' : 'hidden'}>
     ${notes.length ? `<section><h2>כדאי לדעת</h2><ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul></section>` : ''}
-    <section><h2 id="tt">${v.id === 'today' ? 'מעכשיו ועד 21:00' : 'לפי שעות היום'}</h2>${tableHtml(r)}</section>
+    <section><h2 id="tt">${v.id === 'today' ? `מעכשיו ועד ${v.tillMidnight ? 'חצות' : '21:00'}` : 'לפי שעות היום'}</h2>${tableHtml(r)}</section>
     <section><h2>השוואה</h2><p>${compareDetail(cmp, words(cmp.id))}</p></section>
-    <section class="fine"><p>בוקר: מ-7:00 עד 10:00. צהריים: עד 17:00. ערב: עד 21:00.${v.id === 'today' ? ' להיום מחשבים רק את השעות שנשארו.' : ''}</p><p>נתוני הימים שעברו הם הערכה של מודל מזג אוויר.</p><p>עודכן ב-${updated}.</p></section>
+    <section class="fine"><p>בוקר: מ-7:00 עד 10:00. צהריים: עד 17:00. ערב: עד 21:00.${v.tillMidnight ? ' לילה: עד חצות.' : ''}${v.id === 'today' ? ' להיום מחשבים רק את השעות שנשארו.' : ''}</p><p>נתוני הימים שעברו הם הערכה של מודל מזג אוויר.</p><p>עודכן ב-${updated}.</p></section>
   </div>
   ${v.next ? nextHtml(v.next) : ''}
   <p class="credit"><a href="https://open-meteo.com/" dir="ltr" lang="en">Weather data by Open-Meteo.com</a></p>`;
@@ -212,7 +210,7 @@ function render(focus = false) {
   $('#pl').onclick = () => openDialog();
   for (const id of ['today', 'tomorrow']) {
     $(`#d-${id}`).onclick = () => {
-      if (id === v.id || (id === 'today' && v.late)) return;
+      if (id === v.id) return;
       Object.assign(state, { chosenDay: id, compareId: null, pickOpen: false });
       render();
     };
@@ -225,7 +223,7 @@ function render(focus = false) {
 
   if (focus) app.querySelector('h1').focus();
   else if (active) document.getElementById(active)?.focus();
-  const spoken = `${dayName}: ${r.items.length ? r.items.map((i) => [i.level === 'maybe' ? 'אולי' : '', itemName(i), itemParts(i)].filter(Boolean).join(' ')).join(', ') : 'לא צריך שום דבר מיוחד'}. ${v.tonight ? v.tonight + '. ' : ''}גשם: ${[rain, rainHoursText(r.rain, r.night)].filter(Boolean).join(', ')}.`;
+  const spoken = `${dayName}: ${r.items.length ? r.items.map((i) => [i.level === 'maybe' ? 'אולי' : '', itemName(i), itemParts(i)].filter(Boolean).join(' ')).join(', ') : 'לא צריך שום דבר מיוחד'}. גשם: ${[rain, rainHoursText(r.rain, r.night)].filter(Boolean).join(', ')}.`;
   if (spoken !== render.last) { render.last = spoken; app.classList.remove('still'); say(spoken); } else app.classList.add('still');
 }
 
