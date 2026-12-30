@@ -197,7 +197,7 @@ export function recommend({ hours, fromHour = 0, endHour = DAY_END, compareTo = 
   if (umbrella !== 'no') {
     items.push({ id: 'umbrella', level: umbrella, small: umbrella === 'maybe' && !['medium', 'heavy'].includes(rainAmount), parts: null });
   }
-  if (fromHour < DAY_END && (X >= th.hot_from || (UV >= th.uv_from && umbrella !== 'yes' && T.some((t) => t >= th.sweater_below)))) items.push({ id: 'sun', parts: null });
+  if (fromHour < DAY_END && (X >= th.hot_from || (UV >= th.uv_from && umbrella !== 'yes' && T.some((t) => t >= th.sun_feels_from)))) items.push({ id: 'sun', parts: null });
   if (T.some((t) => t < th.very_cold_below)) items.push({ id: 'warm', parts: partIds((i) => T[i] < th.very_cold_below) });
   if (X >= th.hot_from) notes.push(items.some((i) => i.id === 'sweater' || i.id === 'coat') ? 'light_under' : 'light_clothes');
 

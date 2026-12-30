@@ -2,6 +2,20 @@
 export const PART = { morning: 'בוקר', noon: 'צהריים', evening: 'ערב', night: 'לילה' };
 const AMOUNT = { drops: 'כמה טיפות', light: 'גשם חלש', medium: 'גשם בינוני', heavy: 'הרבה גשם' };
 const NAME = { coat: 'מעיל', sweater: 'סוודר', sun: 'כובע ומים', warm: 'כובע וכפפות', boots: 'נעליים אטומות' };
+// לתינוק: מה שמתאים לעגלה. עד גיל חצי שנה לא מציעים מים, ולכן אין כאן "מים".
+const BABY_NAME = { umbrella: 'כיסוי לעגלה', sun: 'כובע וצל' };
+const BABY_ALERT = { heat: 'להישאר בצל ולהאכיל לעתים קרובות', wind_umbrella: 'כדאי לחזק את הכיסוי של העגלה' };
+export const AGE = { baby: 'תינוק', child: 'ילדים', adult: 'מבוגרים' };
+export const FEEL = { cold: 'תמיד קר', normal: 'רגיל', hot: 'תמיד חם' };
+const WARM_DAY = 25; // מכאן מזהירים מכיסוי העגלה
+/** משפט אחד מתחת לבגדים. בטיחות התינוק קודמת. sameAsNormal: "תמיד קר/חם" לא שינה כלום היום */
+export function tipText(r, { age, feel, sameAsNormal }) {
+  if (age === 'baby') {
+    if (r.hottest >= WARM_DAY) return r.items.some((i) => i.id === 'umbrella') ? 'הכיסוי רק בזמן הגשם, ומשאירים פתח לאוויר.' : 'לא מכסים את העגלה בשמיכה.';
+    if (r.items.some((i) => i.id === 'coat')) return 'ברכב: בלי מעיל מתחת לחגורה.';
+  }
+  return feel !== 'normal' && sameAsNormal ? `זה מתאים גם למי שתמיד ${feel === 'cold' ? 'קר' : 'חם'} לו.` : '';
+}
 export const ALERT = {
   heat: ['עומס חום', 'להישאר בצל ולשתות הרבה'],
   snow: ['צפוי שלג', 'כדאי לבדוק את הודעות הרשויות'],
@@ -9,7 +23,10 @@ export const ALERT = {
   wind: ['רוח חזקה', ''],
   wind_umbrella: ['רוח חזקה', "עדיף גם קפוצ'ון, מטריה עלולה להתהפך"],
 };
-export const itemName = (i) => (i.id === 'umbrella' ? (i.small ? 'מטריה קטנה' : 'מטריה') : NAME[i.id]);
+export const alertText = (a, age) => [ALERT[a][0], (age === 'baby' && BABY_ALERT[a]) || ALERT[a][1]];
+/** תינוק לא הולך בשלג, אז בלי נעליים */
+export const itemsFor = (items, age) => (age === 'baby' ? items.filter((i) => i.id !== 'boots') : items);
+export const itemName = (i, age) => (age === 'baby' && BABY_NAME[i.id]) || (i.id === 'umbrella' ? (i.small ? 'מטריה קטנה' : 'מטריה') : NAME[i.id]);
 export const itemParts = (i) => (i.parts?.length ? i.parts.map((p) => 'ל' + PART[p]).join(' ו') : '');
 
 const nightWord = (n) => (n.early ? 'לפנות בוקר' : 'בלילה');
@@ -41,7 +58,7 @@ function hoursText(h) {
 
 export const greeting = (hour) => (hour < 5 || hour >= 21 ? 'לילה טוב' : hour < 12 ? 'בוקר טוב' : hour < 17 ? 'צהריים טובים' : 'ערב טוב');
 
-export function noteTexts(r) {
+export function noteTexts(r, age) {
   const out = [], { certainty, when } = r.rain, snow = certainty.endsWith('snow');
   if (when && !r.rain.hours) {
     const at = when === 'all_day' ? 'לאורך היום' : `בעיקר ב${PART[when]}`;
@@ -52,6 +69,10 @@ export function noteTexts(r) {
   }
   if (r.notes.includes('light_under')) out.push('כדאי בגד קל מתחת.');
   if (r.notes.includes('light_clothes')) out.push('כדאי בגד קל.');
+  if (age === 'baby') {
+    if (r.items.some((i) => i.id === 'coat')) out.push('ברכב: להוריד את המעיל לפני שחוגרים, ולשים שמיכה מעל הרצועות.');
+    if (r.items.some((i) => i.id === 'coat' || i.id === 'sweater')) out.push('אם התינוק מזיע או שהבטן שלו חמה מאוד, מורידים שכבה.');
+  }
   return out;
 }
 

@@ -8,6 +8,7 @@ export const thresholds = Object.freeze({
   hot_from: 30,
   heavy_heat_from: 35,
   uv_from: 6,
+  sun_feels_from: 20, // מתחת לזה לא מציעים כובע שמש גם כשהקרינה גבוהה. לא תלוי באדם
   rain_prob_yes: 50,
   rain_prob_maybe: 30,
   rain_mm_yes: 0.3,
@@ -26,3 +27,26 @@ export const thresholds = Object.freeze({
   rain_main_share: 0.8, // איזה חלק מהגשם צריך לרדת ברצף אחד כדי לציין שעה
   evening_from: 17, // מאיזו שעה מוצג גם "מחר" מתחת ל"היום"
 });
+
+// למי מלבישים. הערכים הם תוספת במעלות לספים שלמעלה: מספר חיובי = להתלבש חם יותר.
+// תינוק: שכבה אחת יותר ממבוגר (NHS, האקדמיה האמריקאית לרפואת ילדים), וחום משפיע עליו מוקדם יותר.
+// גודל ההפרשים הוא שיקול דעת ודורש כיול.
+export const AGES = Object.freeze({
+  baby: { coat_below: 4, sweater_below: 3, very_cold_below: 4, hot_from: -2, heavy_heat_from: -2 },
+  child: { coat_below: 2, sweater_below: 1, very_cold_below: 2 },
+  adult: {},
+});
+// "תמיד קר" ו"תמיד חם" משנים רק שכבות, לא אזהרות חום ולא גשם
+export const FEELS = Object.freeze({ cold: 3, normal: 0, hot: -3 });
+const LAYERS = ['coat_below', 'sweater_below', 'very_cold_below'];
+const SWEATER_MAX = 24; // מכאן ומעלה אף אחד לא צריך סוודר, גם לא תינוק
+const BABY_COAT_MAX = 16; // גם תינוק ש"תמיד קר לו": להלביש יותר מדי מסוכן לתינוק
+
+export function forPerson({ age, feel }, th = thresholds) {
+  const out = { ...th };
+  for (const [k, d] of Object.entries(AGES[age] ?? {})) out[k] += d;
+  for (const k of LAYERS) out[k] += FEELS[feel] ?? 0;
+  out.sweater_below = Math.min(out.sweater_below, Math.max(SWEATER_MAX, th.sweater_below));
+  if (age === 'baby') out.coat_below = Math.min(out.coat_below, Math.max(BABY_COAT_MAX, th.coat_below));
+  return Object.freeze(out);
+}
