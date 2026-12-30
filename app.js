@@ -1,10 +1,10 @@
-import { thresholds as th } from './thresholds.js';
+import { thresholds as th, forPerson, AGES, FEELS } from './thresholds.js';
 import { recommend, pastDay, PARTS, DAY_END } from './engine.js';
 import { fetchWeather, localTime, addDays } from './weather.js';
 import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js';
 import { load, save, wipe } from './store.js';
-import { ALERT, PART, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, rainHoursText, greeting } from './text.js';
-import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, rainArt, thermo } from './art.js';
+import { AGE, PART, FEEL, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, rainHoursText, greeting } from './text.js';
+import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, FACE, COLD, WARM, rainArt, thermo } from './art.js';
 
 const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
 const $ = (s) => document.querySelector(s);
@@ -16,7 +16,15 @@ const weekday = (date) => dateFmt(date, { weekday: 'long' });
 let sayTimer;
 const say = (t) => { clearTimeout(sayTimer); $('#live').textContent = ''; sayTimer = setTimeout(() => { $('#live').textContent = t; }, 60); };
 
+// למי מלבישים. "תמיד קר/חם" נשמר לכל גיל בנפרד: לתינוק יכול להיות חם ולמבוגר קר.
+function readWho(saved) {
+  const feels = {};
+  for (const a of Object.keys(AGES)) feels[a] = Object.hasOwn(FEELS, saved?.feels?.[a] ?? '') ? saved.feels[a] : 'normal';
+  return { age: Object.hasOwn(AGES, saved?.age ?? '') ? saved.age : 'adult', feels };
+}
+
 const state = {
+  who: readWho(load('who')),
   place: load('place'),
   data: load('data'), // { lat, lon, at, timeZone, days }
   chosenDay: null, // null = היום. בחירה ידנית: 'today' / 'tomorrow'
@@ -32,21 +40,28 @@ let seq = 0, pending = null;
 // ---------- נתונים ----------
 const usable = () => state.data && samePlace(state.data, state.place) && Date.now() - state.data.at < USABLE;
 
+const feel = () => state.who.feels[state.who.age];
+
 function view() {
+  const mine = forPerson({ age: state.who.age, feel: feel() });
   const { timeZone, days } = state.data;
   const now = localTime(Date.now(), timeZone);
   const id = state.chosenDay ?? 'today';
   const date = id === 'today' ? now.date : addDays(now.date, 1);
   const refs = [...(id === 'tomorrow' ? [{ id: 'today', date: now.date }] : []), { id: 'yesterday', date: addDays(now.date, -1) }];
   const tillMidnight = id === 'today' && now.hour >= th.evening_from; // היום נגמר בחצות
-  const result = recommend({ hours: days[date], fromHour: id === 'today' ? now.hour : 0, endHour: tillMidnight ? 24 : DAY_END, compareTo: refs.map((r) => ({ id: r.id, hours: days[r.date] })) }, th);
+  const normal = forPerson({ age: state.who.age, feel: 'normal' });
+  const sameItems = (a, b) => JSON.stringify(a.items) === JSON.stringify(b.items);
+  const input = { hours: days[date], fromHour: id === 'today' ? now.hour : 0, endHour: tillMidnight ? 24 : DAY_END, compareTo: refs.map((r) => ({ id: r.id, hours: days[r.date] })) };
+  const result = recommend(input, mine);
+  const tip = (r, i) => (r.status === 'ok' ? tipText(r, { age: state.who.age, feel: feel(), sameAsNormal: sameItems(r, recommend(i, normal)) }) : '');
   // מהערב: גם מחר, מתחת להיום
   let next = null;
   if (tillMidnight) {
-    const d = addDays(now.date, 1), t = recommend({ hours: days[d], compareTo: [{ id: 'today', hours: days[now.date] }] }, th);
-    if (t.status === 'ok') next = { date: d, result: t };
+    const d = addDays(now.date, 1), i = { hours: days[d], compareTo: [{ id: 'today', hours: days[now.date] }] }, t = recommend(i, mine);
+    if (t.status === 'ok') next = { date: d, result: t, tip: tip(t, i) };
   }
-  return { id, date, now, refs, result, next, tillMidnight };
+  return { id, date, now, refs, result, tip: tip(result, input), next, tillMidnight };
 }
 
 async function refresh({ quiet = false, fallback = null } = {}) {
@@ -106,11 +121,16 @@ async function useMine() {
 
 // ---------- מסכים ----------
 const tag = (t) => (t ? `<span class="for">${/^ל(ערב|לילה)$/.test(t) ? MOON : SUN}${t}</span>` : '');
+function itemArt(i) {
+  if (state.who.age === 'baby') { if (i.id === 'umbrella') return ART.stroller; if (i.id === 'sun') return ART.babysun; }
+  return ART[i.level === 'maybe' ? 'maybe' : i.id === 'umbrella' ? 'umb' : i.id];
+}
 function itemHtml(i) {
   const maybe = i.level === 'maybe';
-  return `<li><div class="art ${maybe ? 'maybe-art' : ''}">${ART[maybe ? 'maybe' : i.id === 'umbrella' ? 'umb' : i.id]}</div><span class="name">${itemName(i)}</span>${tag(itemParts(i))}${maybe ? '<span class="maybe-tag"><span aria-hidden="true">?</span>אולי</span>' : ''}</li>`;
+  return `<li><div class="art ${maybe ? 'maybe-art' : ''}">${itemArt(i)}</div><span class="name">${itemName(i, state.who.age)}</span>${tag(itemParts(i))}${maybe ? '<span class="maybe-tag"><span aria-hidden="true">?</span>אולי</span>' : ''}</li>`;
 }
-function rackHtml(items, alerts) {
+function rackHtml(all, alerts) {
+  const items = itemsFor(all, state.who.age);
   if (!items.length) return `<ul class="rack n1"><li><div class="art">${ART.plain}</div><span class="name">לא צריך שום דבר מיוחד</span></li></ul>`;
   const n = Math.min(items.length, 6);
   return `<ul class="rack n${n} ${n >= 4 && alerts ? 'tight' : ''}">${items.map(itemHtml).join('')}</ul>`;
@@ -118,7 +138,13 @@ function rackHtml(items, alerts) {
 const decor = (ids) => `<ul class="rack n${ids.length}" aria-hidden="true">${ids.map((i) => `<li><div class="art">${ART[i]}</div></li>`).join('')}</ul>`;
 
 const ALERT_ART = { heat: HOT, snow: FLAKE, maybe_snow: FLAKE, wind: WIND, wind_umbrella: WIND };
-const alertHtml = (a) => `<p class="alert ${a === 'heat' ? '' : 'snow'}">${ALERT_ART[a]}<span><b>${ALERT[a][0]}</b>${ALERT[a][1]}</span></p>`;
+const alertHtml = (a) => { const [head, more] = alertText(a, state.who.age); return `<p class="alert ${a === 'heat' ? '' : 'snow'}">${ALERT_ART[a]}<span><b>${head}</b>${more}</span></p>`; };
+const FEEL_ART = { cold: COLD, normal: '', hot: WARM };
+function whoHtml() {
+  const { age } = state.who;
+  return `<div class="who"><div class="seg" role="group" aria-label="למי?">${Object.keys(AGES).map((a) => `<button id="a-${a}" data-age="${a}" aria-pressed="${a === age}">${FACE[a]}<span>${AGE[a]}${a === 'baby' ? '<small>עד שנה</small>' : ''}</span></button>`).join('')}</div>
+  <div class="seg soft" role="group" aria-label="קר או חם?">${Object.keys(FEELS).map((f) => `<button id="f-${f}" data-feel="${f}" aria-pressed="${f === feel()}">${FEEL_ART[f]}${FEEL[f]}</button>`).join('')}</div></div>`;
+}
 
 const AMOUNT_ART = { drops: 'drops', light: 'weak', medium: 'mid', heavy: 'heavy' };
 function rainDrawing({ certainty, amount }, night) {
@@ -147,10 +173,17 @@ function rainHtml(r, title, h = 'h2') {
   const at = rainHoursText(r.rain, r.night);
   return `<section class="rain">${rainDrawing(r.rain, r.night)}<div><${h}>${title}</${h}><p>${rainText(r.rain, r.night)}</p>${at ? `<p class="at">${at}</p>` : ''}</div></section>`;
 }
-function nextHtml({ date, result: r }) {
+/** טווח המעלות, במסך הראשי */
+const spanHtml = ({ min, max }) => (min === max ? num(min, '°') : `${num(min, '°')} עד ${num(max, '°')}`);
+function degreesHtml({ degrees: { temp, feels } }) {
+  if (!temp && !feels) return '';
+  return `<p class="deg">${temp ? `<b>${spanHtml(temp)}</b>` : ''}${feels ? `<span>מרגיש כמו ${spanHtml(feels)}</span>` : ''}</p>`;
+}
+const tipHtml = (t) => (t ? `<p class="tip">${t}</p>` : '');
+function nextHtml({ date, result: r, tip }) {
   const c = r.comparisons[0];
-  return `<section class="next" aria-labelledby="nt"><h2 id="nt">ומחר, ${weekday(date)}</h2>
-  ${r.alerts.map(alertHtml).join('')}${rackHtml(r.items, true)}
+  return `<section class="next" aria-labelledby="nt"><h2 id="nt">ומחר, ${weekday(date)}</h2>${degreesHtml(r)}
+  ${r.alerts.map(alertHtml).join('')}${rackHtml(r.items, true)}${tipHtml(tip)}
   <div class="facts">${rainHtml(r, 'יהיה גשם?', 'h3')}<p class="cmp">${thermo(thermoLevel(c.kind))}<span>${compareText(c, dayWords('today'))}</span></p></div>
   <button class="advbtn" id="nx">עוד על מחר</button></section>`;
 }
@@ -181,17 +214,20 @@ function render(focus = false) {
   const words = dayWords;
   const updated = new Date(state.data.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const device = localTime(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const notes = noteTexts(r), rain = rainText(r.rain, r.night);
+  const age = state.who.age, items = itemsFor(r.items, age);
+  const notes = noteTexts(r, age), rain = rainText(r.rain, r.night);
 
   app.innerHTML = `
   <div class="top"><button class="place" id="pl" aria-label="${name}, החלפת מקום">${PIN}<span>${name}</span></button>
   <div class="days" role="group" aria-label="איזה יום?"><button id="d-today" aria-pressed="${v.id === 'today'}">היום</button><button id="d-tomorrow" aria-pressed="${v.id === 'tomorrow'}">מחר</button></div></div>
   <p class="hello">${greeting(device.hour)}</p>
   <h1 tabindex="-1">${dayName}, ${weekday(v.date)} <small>${dateFmt(v.date, { day: 'numeric', month: 'long' })}</small></h1>
+  ${degreesHtml(r)}
+  ${whoHtml()}
   ${state.stale ? `<p class="strip">${NONET}${state.stale} עודכן ב-${updated}</p>` : ''}
   ${v.now.date !== device.date ? `<p class="strip">שם עכשיו ${weekday(v.now.date)}</p>` : ''}
   ${r.alerts.map(alertHtml).join('')}
-  ${rackHtml(r.items, r.alerts.length)}
+  ${rackHtml(r.items, r.alerts.length)}${tipHtml(v.tip)}
   <div class="facts">${rainHtml(r, v.id === 'tomorrow' ? 'יהיה גשם?' : r.rain.hours?.from ? 'יהיה גשם היום?' : 'יש גשם?')}
   <div><button class="cmp" id="cb" aria-expanded="${state.pickOpen}" aria-controls="pk">${thermo(thermoLevel(cmp.kind))}<span>${compareText(cmp, words(cmp.id))}</span>${DOWN}</button>
   <div class="pick" id="pk" role="group" aria-label="להשוות ליום אחר" ${state.pickOpen ? '' : 'hidden'}>${r.comparisons.map((c) => `<button id="c-${c.id}" data-c="${c.id}" aria-pressed="${c === cmp}">${words(c.id).button}</button>`).join('')}</div></div></div>
@@ -215,6 +251,9 @@ function render(focus = false) {
       render();
     };
   }
+  const setWho = (change) => { change(state.who); save('who', state.who); render(); };
+  app.querySelectorAll('[data-age]').forEach((b) => { b.onclick = () => setWho((w) => { w.age = b.dataset.age; }); });
+  app.querySelectorAll('[data-feel]').forEach((b) => { b.onclick = () => setWho((w) => { w.feels[w.age] = b.dataset.feel; }); });
   if (v.next) $('#nx').onclick = () => { Object.assign(state, { chosenDay: 'tomorrow', compareId: null, pickOpen: false }); render(true); scrollTo(0, 0); };
   $('#wb').onclick = () => { state.weekOpen = !state.weekOpen; render(); };
   $('#cb').onclick = () => { state.pickOpen = !state.pickOpen; render(); };
@@ -223,7 +262,7 @@ function render(focus = false) {
 
   if (focus) app.querySelector('h1').focus();
   else if (active) document.getElementById(active)?.focus();
-  const spoken = `${dayName}: ${r.items.length ? r.items.map((i) => [i.level === 'maybe' ? 'אולי' : '', itemName(i), itemParts(i)].filter(Boolean).join(' ')).join(', ') : 'לא צריך שום דבר מיוחד'}. גשם: ${[rain, rainHoursText(r.rain, r.night)].filter(Boolean).join(', ')}.`;
+  const spoken = `${dayName}, ${AGE[age]}: ${items.length ? items.map((i) => [i.level === 'maybe' ? 'אולי' : '', itemName(i, age), itemParts(i)].filter(Boolean).join(' ')).join(', ') : 'לא צריך שום דבר מיוחד'}. גשם: ${[rain, rainHoursText(r.rain, r.night)].filter(Boolean).join(', ')}.${v.tip ? ` ${v.tip}` : ''}`;
   if (spoken !== render.last) { render.last = spoken; app.classList.remove('still'); say(spoken); } else app.classList.add('still');
 }
 
@@ -299,8 +338,8 @@ box.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) onQuery(0); };
 dlg.onclose = () => { clearTimeout(searchTimer); searchCtl?.abort(); };
 $('#wipe').onclick = () => {
   wipe(); seq++; pending?.abort();
-  Object.assign(state, { place: null, data: null, chosenDay: null, compareId: null, pickOpen: false, weekOpen: false, advanced: false, stale: '' });
-  dlg.close(); welcome(); say('המקומות נמחקו'); app.querySelector('h1').focus();
+  Object.assign(state, { who: readWho(null), place: null, data: null, chosenDay: null, compareId: null, pickOpen: false, weekOpen: false, advanced: false, stale: '' });
+  dlg.close(); welcome(); say('הכול נמחק'); app.querySelector('h1').focus();
 };
 
 // ---------- התחלה וחזרה לדף ----------

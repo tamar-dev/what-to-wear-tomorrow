@@ -197,7 +197,7 @@ export function recommend({ hours, fromHour = 0, endHour = DAY_END, compareTo = 
   if (umbrella !== 'no') {
     items.push({ id: 'umbrella', level: umbrella, small: umbrella === 'maybe' && !['medium', 'heavy'].includes(rainAmount), parts: null });
   }
-  if (fromHour < DAY_END && (X >= th.hot_from || (UV >= th.uv_from && umbrella !== 'yes' && T.some((t) => t >= th.sweater_below)))) items.push({ id: 'sun', parts: null });
+  if (fromHour < DAY_END && (X >= th.hot_from || (UV >= th.uv_from && umbrella !== 'yes' && T.some((t) => t >= th.sun_feels_from)))) items.push({ id: 'sun', parts: null });
   if (T.some((t) => t < th.very_cold_below)) items.push({ id: 'warm', parts: partIds((i) => T[i] < th.very_cold_below) });
   if (X >= th.hot_from) notes.push(items.some((i) => i.id === 'sweater' || i.id === 'coat') ? 'light_under' : 'light_clothes');
 
@@ -219,9 +219,15 @@ export function recommend({ hours, fromHour = 0, endHour = DAY_END, compareTo = 
     when = parts.length > 1 && mm.every((x) => x >= th.rain_mm_yes) ? 'all_day' : parts[mm.indexOf(Math.max(...mm))].part;
   }
 
+  // --- טווח המעלות לתצוגה. feels רק כשהוא שונה מהמעלות עצמן ---
+  const span = (k) => { const a = vals(day, k).map(round); return a.length === day.length ? { min: Math.min(...a), max: Math.max(...a) } : null; };
+  const temp = span('temp'), felt = span('feels');
+  const differs = temp && felt && Math.max(Math.abs(temp.min - felt.min), Math.abs(temp.max - felt.max)) >= th.feels_gap_from;
+  const degrees = { temp, feels: differs || !temp ? felt : null };
+
   const ctx = { parts, R, umbrella, certainty, night };
   return {
-    status: 'ok', alerts, items, notes, parts, hottest: X, night,
+    status: 'ok', alerts, items, notes, parts, hottest: X, degrees, night,
     rain: { certainty, amount: amt, when, hours: umbrella === 'no' ? null : rainHours(hours, [[Math.max(7, fromHour), endHour]], fromHour, th) },
     comparisons: compareTo.map((c) => ({ id: c.id, ...compare(hours, c.hours, fromHour, endHour, ctx, th) })),
   };

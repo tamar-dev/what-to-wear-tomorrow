@@ -12,12 +12,23 @@ export const ART={
  light:art(`${loop}<path d="M30 14 50 5 70 14"/>${SHIRT('#FFF',4)}<path stroke="#F08A24" stroke-width="5" d="M29 56H71M29 68H71"/>`),
  warm:art(`<circle cx="50" cy="9" r="9" fill="#fff"/><path fill="#7A4FA3" d="M24 44Q24 16 50 16T76 44Z"/><path stroke="#E9D9F6" stroke-width="4" d="M30 34l7-7 7 7 6-7 7 7 7-7 6 7"/><rect x="19" y="42" width="62" height="13" rx="6" fill="#E9D9F6"/><path fill="#7A4FA3" d="M20 102V82Q20 68 31 68T42 82V84Q49 78 50 85T42 98V102ZM80 102V82Q80 68 69 68T58 82"/><path fill="#7A4FA3" d="M80 102V82Q80 68 69 68T58 82V84Q52 78 50 85T58 98V102Z"/><path fill="#E9D9F6" d="M19 100H43V110H19ZM57 100H81V110H57Z"/>`),
  boots:art(`${loop}<path d="M50 8 27 22M50 8 73 22"/><path fill="#D9472F" d="M14 22H40V76Q50 80 50 94V102H14ZM60 22H86V76Q96 80 96 94V102H60Z"/><path fill="#8F2413" d="M12 98H50V108H12ZM58 98H96V108H58ZM14 22H40V32H14ZM60 22H86V32H60Z"/>`),
+ stroller:art(`<path fill="#9DB9C4" d="M14 58H82Q80 86 58 86H38Q16 86 14 58Z"/><path fill="#E0452F" d="M14 58Q14 20 50 20V58Z"/><path d="M50 58 24 32"/><path fill="#DDF1FA" fill-opacity=".75" d="M8 62Q6 12 50 12 86 12 88 62Z"/><path d="M82 58 95 40" stroke-width="5"/><path d="M36 86 30 96M60 86 66 96"/><circle cx="29" cy="99" r="9" fill="#fff"/><circle cx="67" cy="99" r="9" fill="#fff"/><path stroke="#1769AA" d="M66 26l-4 9M76 36l-4 9M62 44l-3 7"/><path d="M50 -4v16"/>`),
+ babysun:art(`<path d="M50 -4V50"/><path fill="#E0452F" d="M4 46A46 38 0 0 1 96 46Q85 38 73 46 62 38 50 46 38 38 27 46 15 38 4 46Z"/><path fill="#FF9C86" d="M50 8Q30 18 27 46 38 38 50 46 62 38 73 46 70 18 50 8Z"/><path fill="#F2CB72" d="M30 86Q30 58 50 58T70 86Z"/><path fill="#1769AA" d="M30 79H70V88H30Z"/><ellipse cx="50" cy="91" rx="34" ry="8" fill="#F2CB72"/><path d="M34 98Q37 109 50 109T66 98"/>`),
  plain:art(`${loop}<path d="M30 12 50 4 70 12"/><g transform="translate(13 2) scale(.74)">${SHIRT('#F2B64C')}</g><path fill="#3E7FA8" d="M31 72H69L73 110H55L50 86 45 110H27Z"/>`)
 };
 const ico=(b,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
 export const PIN=ico('<path d="M12 22S4.500 14.500 4.500 9.500a7.500 7.500 0 0 1 15 0C19.500 14.500 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/>',22);
 export const MOON=ico('<path fill="currentColor" d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500Z"/>',20);
 export const SUN=ico('<circle cx="12" cy="12" r="4.500" fill="currentColor"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3"/>',20);
+const face=b=>`<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="${K}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+const look=(y)=>`<path stroke-width="2.6" d="M11.500 ${y}v.2M18.500 ${y}v.2"/><path d="M12 ${y+4.500}q3 2.500 6 0"/>`;
+export const FACE={
+ baby:face(`<circle cx="15" cy="16" r="11" fill="#FBE0C3"/><path d="M15 5q-3 4 1 5"/>${look(15)}`),
+ child:face(`<circle cx="15" cy="17" r="10" fill="#FBE0C3"/><path fill="#E0452F" d="M5 14Q5 4 15 4T25 14Z"/><path d="M25 14h3"/>${look(18)}`),
+ adult:face(`<path fill="#2B8A6B" d="M3 29Q4 21 15 21T27 29Z"/><circle cx="15" cy="12" r="9" fill="#FBE0C3"/><path fill="#7A4E22" d="M6 11Q6 2 15 2T24 11Q18 10 15 6 12 10 6 11Z"/>${look(13)}`)
+};
+export const COLD=ico('<path d="M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17"/>',18);
+export const WARM=ico('<circle cx="12" cy="12" r="4.500" fill="currentColor"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3"/>',18);
 export const DOWN=ico('<path d="M5 9l7 7 7-7"/>',18);
 export const FLAKE=ico('<path d="M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3"/>',34);
 export const WIND=ico('<path d="M2 8h11a3 3 0 1 0-3-3M2 13h17a3 3 0 1 1-3 3M2 18h8a2.500 2.500 0 1 1-2 3"/>',34);
