@@ -1,10 +1,10 @@
-import { thresholds as th, forPerson, AGES, FEELS } from './thresholds.js';
-import { recommend, pastDay, PARTS, DAY_END } from './engine.js';
-import { fetchWeather, localTime, addDays } from './weather.js';
-import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js';
-import { load, save, wipe } from './store.js';
-import { AGE, PART, FEEL, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, rainHoursText, greeting } from './text.js';
-import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, FACE, COLD, WARM, rainArt, thermo } from './art.js';
+import { thresholds as th, forPerson, AGES, FEELS } from './thresholds.js?v=3';
+import { recommend, pastDay, PARTS, DAY_END } from './engine.js?v=3';
+import { fetchWeather, localTime, addDays } from './weather.js?v=3';
+import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js?v=3';
+import { load, save, wipe } from './store.js?v=3';
+import { AGE, PART, FEEL, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, rainHoursText, greeting } from './text.js?v=3';
+import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, FACE, COLD, WARM, rainArt, thermo } from './art.js?v=3';
 
 const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
 const $ = (s) => document.querySelector(s);
@@ -370,4 +370,4 @@ if (state.place) {
   updateMine();
 } else welcome();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=3').catch(() => {});
