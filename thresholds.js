@@ -21,6 +21,7 @@ export const thresholds = Object.freeze({
   snow_cm_from: 0.5,
   gust_from: 50,
   same_delta: 1,
+  feels_gap_from: 2, // מאיזה הפרש מציגים גם "מרגיש כמו" ליד המעלות
   much_delta_from: 5,
   flip_from: 3,
   rain_mm_hour: 0.1, // משעה כזאת נספר "יורד גשם" כשמחפשים שעה משוערת

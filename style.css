@@ -35,6 +35,9 @@ h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
 .alert svg{flex:none}
 .alert.snow{background:var(--ink)}
 
+.deg{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin:-4px 0 10px;font-size:17px;line-height:1.25}
+.deg b{font-size:24px;font-weight:600}
+
 /* למי? */
 .who{display:grid;gap:6px;margin:0 0 12px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:14px;padding:3px}
@@ -132,11 +135,13 @@ dialog::backdrop{background:rgba(18,48,63,.55)}
 .rack.n1{--n:1;--c:1;--h:190px}.rack.n2{--n:2;--c:2;--h:168px}.rack.n3{--n:3;--c:3;--h:128px}
 .rack.n4{--n:4;--c:2;--h:112px}.rack.n5{--n:5;--c:3;--h:112px}.rack.n6{--n:6;--c:3;--h:112px}
 .rack.tight{--h:92px}.rack.tight .name{font-size:18px}
+@media (max-width:350px){.rack.n3{--h:100px}.rack.n3 .name{font-size:17px}}
 .ghost,.msg>.rack{align-self:stretch}
 .src{font-size:13px;color:var(--soft);margin-top:14px}.src a{color:inherit}
 @media (min-width:800px){
   body{padding:24px;background:#E4EEF2}
   .app{max-width:1000px;margin:auto;border-radius:24px;padding:20px 40px 20px;min-height:calc(100dvh - 48px)}
+  .deg{font-size:20px} .deg b{font-size:30px}
   .who{grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px} .seg button{font-size:18px}
   h1{font-size:38px;margin:10px 0 14px} h1 small{font-size:22px}
   .rack{margin-inline:-40px;padding-inline:40px;--c:var(--n)!important}

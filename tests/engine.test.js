@@ -180,3 +180,11 @@ test('משפט אחד מתחת לבגדים', () => {
   assert.equal(tip('adult', 'cold', { T: [18, 18, 18] }, true), 'זה מתאים גם למי שתמיד קר לו.');
   assert.equal(tip('adult', 'normal', { T: [8, 8, 8] }, true), '');
 });
+test('המעלות במסך הראשי', () => {
+  assert.deepEqual(run({ T: [8, 14, 10] }).degrees, { temp: { min: 8, max: 14 }, feels: null });
+  const windy = day({ T: [8, 14, 10] }).map((s) => ({ ...s, temp: s.feels + 3 }));
+  assert.deepEqual(recommend({ hours: windy }, th).degrees, { temp: { min: 11, max: 17 }, feels: { min: 8, max: 14 } });
+  assert.deepEqual(recommend({ hours: windy, fromHour: 17 }, th).degrees.temp, { min: 13, max: 13 }); // רק מה שנשאר
+  const gap = day({ T: [8, 14, 10] }); gap[12].temp = null;
+  assert.deepEqual(recommend({ hours: gap }, th).degrees, { temp: null, feels: { min: 8, max: 14 } });
+});

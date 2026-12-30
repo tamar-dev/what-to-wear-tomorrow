@@ -173,10 +173,16 @@ function rainHtml(r, title, h = 'h2') {
   const at = rainHoursText(r.rain, r.night);
   return `<section class="rain">${rainDrawing(r.rain, r.night)}<div><${h}>${title}</${h}><p>${rainText(r.rain, r.night)}</p>${at ? `<p class="at">${at}</p>` : ''}</div></section>`;
 }
+/** טווח המעלות, במסך הראשי */
+const spanHtml = ({ min, max }) => (min === max ? num(min, '°') : `${num(min, '°')} עד ${num(max, '°')}`);
+function degreesHtml({ degrees: { temp, feels } }) {
+  if (!temp && !feels) return '';
+  return `<p class="deg">${temp ? `<b>${spanHtml(temp)}</b>` : ''}${feels ? `<span>מרגיש כמו ${spanHtml(feels)}</span>` : ''}</p>`;
+}
 const tipHtml = (t) => (t ? `<p class="tip">${t}</p>` : '');
 function nextHtml({ date, result: r, tip }) {
   const c = r.comparisons[0];
-  return `<section class="next" aria-labelledby="nt"><h2 id="nt">ומחר, ${weekday(date)}</h2>
+  return `<section class="next" aria-labelledby="nt"><h2 id="nt">ומחר, ${weekday(date)}</h2>${degreesHtml(r)}
   ${r.alerts.map(alertHtml).join('')}${rackHtml(r.items, true)}${tipHtml(tip)}
   <div class="facts">${rainHtml(r, 'יהיה גשם?', 'h3')}<p class="cmp">${thermo(thermoLevel(c.kind))}<span>${compareText(c, dayWords('today'))}</span></p></div>
   <button class="advbtn" id="nx">עוד על מחר</button></section>`;
@@ -216,6 +222,7 @@ function render(focus = false) {
   <div class="days" role="group" aria-label="איזה יום?"><button id="d-today" aria-pressed="${v.id === 'today'}">היום</button><button id="d-tomorrow" aria-pressed="${v.id === 'tomorrow'}">מחר</button></div></div>
   <p class="hello">${greeting(device.hour)}</p>
   <h1 tabindex="-1">${dayName}, ${weekday(v.date)} <small>${dateFmt(v.date, { day: 'numeric', month: 'long' })}</small></h1>
+  ${degreesHtml(r)}
   ${whoHtml()}
   ${state.stale ? `<p class="strip">${NONET}${state.stale} עודכן ב-${updated}</p>` : ''}
   ${v.now.date !== device.date ? `<p class="strip">שם עכשיו ${weekday(v.now.date)}</p>` : ''}
