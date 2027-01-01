@@ -37,6 +37,8 @@ h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
 .deg{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin:-4px 0 10px;font-size:17px;line-height:1.25}
 .deg b{font-size:24px;font-weight:600}
 
+.whole{margin:-6px 0 10px;font-size:16px;color:var(--soft)}
+
 /* למי? */
 .who{display:grid;gap:6px;margin:0 0 12px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:14px;padding:3px}
@@ -62,7 +64,7 @@ h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
 .ahead tbody button{display:block;width:100%;min-height:44px;padding:0;border:0;background:none;border-radius:8px;text-align:start;font-weight:600;line-height:1.2;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .ahead tbody button small{text-decoration:none;display:inline-block;width:100%;font-size:14px}
 .ahead .warn{color:var(--heat);font-weight:600;font-size:13px}
-.ahead .t{font-weight:600}
+.ahead .t{font-weight:600}.ahead .t small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
 .ahead .r svg{width:34px;height:28px}.ahead .r span{display:block;font-size:14px;line-height:1.15}
 .minis{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .wear{display:flex;flex-direction:column;align-items:center;align-self:flex-start}.wear small{font-size:12.5px;line-height:1.1}
@@ -168,6 +170,7 @@ dialog::backdrop{background:rgba(18,48,63,.55)}
   .deg{font-size:20px} .deg b{font-size:30px}
   .days{width:420px} .hello{font-size:22px}
   .ahead table{font-size:18px} .ahead .r span{font-size:16px} .mini{width:36px;height:41px} .minis{gap:12px}
+  .whole{font-size:19px}
   .who{grid-template-columns:1fr 1fr;align-items:end;gap:16px;margin-bottom:18px} .seg button{font-size:18px}
   h1{font-size:38px;margin:10px 0 14px} h1 small{font-size:22px}
   .rack{margin-inline:-40px;padding-inline:40px;--c:var(--n)!important}

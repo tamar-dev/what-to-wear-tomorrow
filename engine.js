@@ -132,6 +132,12 @@ export function pastDay(hours, today, th) {
   };
 }
 
+/** המעלות הכי נמוכות והכי גבוהות ביממה כולה, מחצות עד חצות. null = חסרות יותר משעה */
+export function wholeDay(hours) {
+  const t = vals(range(hours, 0, 24, 0), 'temp').map(round);
+  return t.length < 23 ? null : { min: Math.min(...t), max: Math.max(...t) };
+}
+
 /** יום רחוק: אותה תשובה בלשון פחות בטוחה, ובלי שעות גשם */
 export function soften(r) {
   if (r.status !== 'ok') return r;
@@ -161,7 +167,7 @@ function nightRain(hours, fromHour, end, th) {
 /**
  * @param {{hours:Array, fromHour?:number, endHour?:number, compareTo?:Array<{id:string,hours:Array}>}} input
  *   fromHour: ב"היום", השעה העגולה הנוכחית; ב"מחר", 0.
- *   endHour: סוף היום. 21, או 24 כש"היום" מוצג בערב.
+ *   endHour: סוף היום. 24 ל"היום", 21 לשאר הימים.
  */
 export function recommend({ hours, fromHour = 0, endHour = DAY_END, compareTo = [] }, th) {
   const day = range(hours, 7, endHour, fromHour);
