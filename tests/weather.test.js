@@ -35,7 +35,7 @@ test('תאריך ושעה מקומיים', () => {
 });
 test('כתובת הבקשה', () => {
   const q = new URL(forecastUrl({ lat: 31.78, lon: 35.22 })).searchParams;
-  assert.equal(q.get('past_days'), '7'); assert.equal(q.get('forecast_days'), '3'); assert.equal(q.get('hourly').split(',').length, 7);
+  assert.equal(q.get('past_days'), '7'); assert.equal(q.get('forecast_days'), '8'); assert.equal(q.get('hourly').split(',').length, 7);
 });
 test('חיפוש מקום', () => {
   assert.deepEqual(spellings('קריית גת'), ['קריית גת', 'קרית גת']); assert.deepEqual(spellings('קרית גת'), ['קרית גת', 'קריית גת']); assert.deepEqual(spellings('חיפה'), ['חיפה']);

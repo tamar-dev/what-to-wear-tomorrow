@@ -21,14 +21,13 @@ svg{display:block}
 .place{display:flex;align-items:center;gap:6px;min-height:46px;min-width:0;padding:0 6px;margin-inline-start:-6px;border:0;border-radius:12px;background:none;font-weight:500;font-size:18px;text-align:start}
 .place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .place svg{flex:none}
-.days{display:flex;flex:none;background:#fff;border-radius:14px;padding:3px}
-.days button{min-width:62px;min-height:44px;border:0;border-radius:11px;background:none;font-weight:500;line-height:1.1}
+.days{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 0 8px;background:#fff;border-radius:14px;padding:3px}
+.days button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;padding:0 2px;min-height:44px;border:0;border-radius:11px;background:none;font-weight:500;line-height:1.1}
 .days button[aria-pressed=true]{background:var(--ink);color:#fff}
 .days small{display:block;font-size:13px;font-weight:400}
 h1{margin:6px 0 8px;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
 h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
-.hello{margin:8px 0 0;font-size:20px;font-weight:500;color:var(--soft)}
-.hello+h1{margin-top:0}
+.hello{margin:0;flex:none;font-size:18px;font-weight:500;color:var(--soft)}
 .strip{margin:-2px 0 8px;font-size:16px;color:var(--ink);display:flex;gap:6px;align-items:center}
 .alert{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 12px;border-radius:12px;background:var(--heat);color:#fff;line-height:1.25;font-size:16px}
 .alert b{display:block;font-size:19px;font-weight:600}
@@ -48,6 +47,31 @@ h1 small{font-size:17px;font-weight:400;color:var(--soft);white-space:nowrap}
 .seg.soft button[aria-pressed=true]{background:#E9F4F8;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font-weight:600}
 .tip{margin:10px 0 0;text-align:center;font-size:18px;font-weight:500;line-height:1.3}
 @media (max-width:350px){.seg button{font-size:14px;gap:3px}}
+
+.ask{margin:4px 2px 4px;font-size:16px;font-weight:500;line-height:1.25}
+.why{margin:5px 2px 0;font-size:16px;line-height:1.25}
+
+/* הימים הבאים */
+.adv.ahead{margin-top:18px;padding:14px 8px}
+.adv.ahead h2{font-size:22px;scroll-margin-top:8px}.ahead h2:focus{outline:none;box-shadow:none}
+.ahead table{table-layout:fixed;font-size:15px}
+.ahead th,.ahead td{padding:6px 2px;vertical-align:middle}
+.ahead thead th:nth-child(1){width:20%}.ahead thead th:nth-child(2){width:22%}.ahead thead th:nth-child(3){width:24%}
+.ahead tbody tr[data-day]{height:60px;cursor:pointer}.ahead tbody tr[data-day]:hover{background:#F3F9FB}
+.ahead tbody tr.now{background:#DCEEF5}
+.ahead tbody button{display:block;width:100%;min-height:44px;padding:0;border:0;background:none;border-radius:8px;text-align:start;font-weight:600;line-height:1.2;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.ahead tbody button small{text-decoration:none;display:inline-block;width:100%;font-size:14px}
+.ahead .warn{color:var(--heat);font-weight:600;font-size:13px}
+.ahead .t{font-weight:600}
+.ahead .r svg{width:34px;height:28px}.ahead .r span{display:block;font-size:14px;line-height:1.15}
+.minis{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.wear{display:flex;flex-direction:column;align-items:center;align-self:flex-start}.wear small{font-size:12.5px;line-height:1.1}
+.mini{flex:none;position:relative;display:block;width:27px;height:31px}
+.mini svg{width:100%;height:100%;stroke-width:4.5;overflow:visible}
+.mini.q{border:1.5px dashed var(--ink);border-radius:7px;padding:2px}
+.mini.q::after{content:"?";position:absolute;top:-7px;inset-inline-end:-5px;width:15px;height:15px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:600;line-height:15px;text-align:center}
+.adv .key{list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0 4px;padding:0;font-size:15px}
+.key li{display:flex;align-items:center;gap:7px}
 
 /* מתלה הבגדים */
 .rack{list-style:none;margin:0 -16px;padding:0 8px;display:grid;grid-template-columns:repeat(var(--c),1fr);row-gap:6px;position:relative;overflow:hidden}
@@ -142,7 +166,9 @@ dialog::backdrop{background:rgba(18,48,63,.55)}
   body{padding:24px;background:#E4EEF2}
   .app{max-width:1000px;margin:auto;border-radius:24px;padding:20px 40px 20px;min-height:calc(100dvh - 48px)}
   .deg{font-size:20px} .deg b{font-size:30px}
-  .who{grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px} .seg button{font-size:18px}
+  .days{width:420px} .hello{font-size:22px}
+  .ahead table{font-size:18px} .ahead .r span{font-size:16px} .mini{width:36px;height:41px} .minis{gap:12px}
+  .who{grid-template-columns:1fr 1fr;align-items:end;gap:16px;margin-bottom:18px} .seg button{font-size:18px}
   h1{font-size:38px;margin:10px 0 14px} h1 small{font-size:22px}
   .rack{margin-inline:-40px;padding-inline:40px;--c:var(--n)!important}
   .rack li::before{inset-inline:-40px}

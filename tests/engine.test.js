@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, pastDay, round } from '../engine.js';
+import { recommend, pastDay, soften, round } from '../engine.js';
 import { thresholds as th, forPerson, AGES, FEELS } from '../thresholds.js';
-import { alertText, tipText, itemsFor, itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, greeting } from '../text.js';
+import { alertText, tipText, itemsFor, itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, greeting, shortRain, feelAsk, feelNote } from '../text.js';
 import { day } from './helpers.js';
 
 const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);
@@ -151,7 +151,7 @@ test('אותו יום, לבוש שונה לכל אדם', () => {
 test('גיל וקר/חם לעולם לא משנים את תשובת הגשם', () => {
   for (const [, d] of SPEC) for (const a of Object.keys(AGES)) for (const f of Object.keys(FEELS)) assert.deepEqual(who(a, f, d).rain, run(d).rain);
 });
-test('"תמיד חם" לא מבטל אזהרת חום, ו"תמיד קר" לא מבטל כובע שמש', () => {
+test('"חם יותר" לא מבטל אזהרת חום, ו"קר יותר" לא מבטל כובע שמש', () => {
   assert.deepEqual(who('adult', 'hot', SPEC[6][1]).alerts, ['heat']);
   assert.equal(wear('baby', 'cold', { T: [22, 22, 22], UV: 7 }), 'סוודר; כובע וצל');
 });
@@ -168,17 +168,16 @@ test('תינוק: עגלה במקום מטריה, בלי נעליים ובלי �
   assert.equal(alertText('heat', 'adult')[1], 'להישאר בצל ולשתות הרבה');
   assert.ok(noteTexts(who('baby', 'normal', { T: [8, 8, 8] }), 'baby').some((n) => n.startsWith('ברכב')));
 });
-test('תינוק ש"תמיד קר" לא מקבל מעיל בנעים', () => {
+test('תינוק שקר לו יותר לא מקבל מעיל בנעים', () => {
   assert.equal(wear('baby', 'cold', { T: [18, 18, 18] }), 'סוודר');
   assert.equal(wear('baby', 'cold', { T: [15, 15, 15] }), 'מעיל');
 });
 test('משפט אחד מתחת לבגדים', () => {
-  const tip = (age, feel, d, sameAsNormal = false) => tipText(who(age, feel, d), { age, feel, sameAsNormal });
+  const tip = (age, feel, d) => tipText(who(age, feel, d), { age });
   assert.equal(tip('baby', 'normal', { T: [8, 8, 8] }), 'ברכב: בלי מעיל מתחת לחגורה.');
   assert.equal(tip('baby', 'normal', { T: [33, 33, 33], P: 80, R: [1, 1, 1] }), 'הכיסוי רק בזמן הגשם, ומשאירים פתח לאוויר.');
-  assert.equal(tip('baby', 'hot', { T: [27, 27, 27] }, true), 'לא מכסים את העגלה בשמיכה.');
-  assert.equal(tip('adult', 'cold', { T: [18, 18, 18] }, true), 'זה מתאים גם למי שתמיד קר לו.');
-  assert.equal(tip('adult', 'normal', { T: [8, 8, 8] }, true), '');
+  assert.equal(tip('baby', 'hot', { T: [27, 27, 27] }), 'לא מכסים את העגלה בשמיכה.');
+  assert.equal(tip('adult', 'normal', { T: [8, 8, 8] }), '');
 });
 test('המעלות במסך הראשי', () => {
   assert.deepEqual(run({ T: [8, 14, 10] }).degrees, { temp: { min: 8, max: 14 }, feels: null });
@@ -187,4 +186,30 @@ test('המעלות במסך הראשי', () => {
   assert.deepEqual(recommend({ hours: windy, fromHour: 17 }, th).degrees.temp, { min: 13, max: 13 }); // רק מה שנשאר
   const gap = day({ T: [8, 14, 10] }); gap[12].temp = null;
   assert.deepEqual(recommend({ hours: gap }, th).degrees, { temp: null, feels: { min: 8, max: 14 } });
+});
+test('קר או חם יותר מלאחרים: מה הבחירה עשתה', () => {
+  assert.equal(feelAsk('baby'), 'קר או חם לתינוק יותר מלאחרים?');
+  assert.equal(feelNote('normal', true), '');
+  assert.equal(feelNote('cold', false), 'לכן הבגדים כאן חמים יותר מהרגיל.');
+  assert.equal(feelNote('hot', false), 'לכן הבגדים כאן קלים יותר מהרגיל.');
+  assert.equal(feelNote('hot', true), 'ביום הזה הבחירה לא משנה את הבגדים.');
+});
+test('טבלת הימים הבאים: גשם במילה או שתיים', () => {
+  const short = (d, f = (x) => x) => { const r = f(run(d)); return shortRain(r.rain, r.night); };
+  assert.equal(short({}), 'לא');
+  assert.equal(short({}, soften), 'כנראה לא');
+  assert.equal(short({ P: 90, R: [1, 1, 1] }), 'בינוני');
+  assert.equal(short({ P: 60, R: [1, 1, 1] }), 'כנראה בינוני');
+  assert.equal(short({ P: 40, R: [0.2, 0.2, 0] }), 'אולי חלש');
+  assert.equal(short({ Pn: 90, Rn: 3 }), 'רק בלילה');
+  assert.equal(short({ Pn: 90, Rn: 3 }, soften), 'אולי בלילה');
+});
+test('יום רחוק: אותם בגדים, תשובה פחות בטוחה ובלי שעות', () => {
+  const r = run({ P: 90, R: [0, 3, 0], oneHour: true }), s = soften(r);
+  assert.deepEqual(s.items, r.items);
+  assert.equal(rainText(r.rain, r.night), 'כן, גשם בינוני');
+  assert.equal(rainText(s.rain, s.night), 'כנראה כן, גשם בינוני');
+  assert.notEqual(rainHoursText(r.rain, r.night), '');
+  assert.equal(rainHoursText(s.rain, s.night), '');
+  assert.equal(soften(recommend({ hours: [] }, th)).status, recommend({ hours: [] }, th).status);
 });

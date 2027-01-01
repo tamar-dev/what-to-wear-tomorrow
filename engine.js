@@ -132,6 +132,18 @@ export function pastDay(hours, today, th) {
   };
 }
 
+/** יום רחוק: אותה תשובה בלשון פחות בטוחה, ובלי שעות גשם */
+export function soften(r) {
+  if (r.status !== 'ok') return r;
+  const certainty = { yes: 'probably_yes', no: 'probably_no', snow: 'maybe_snow' }[r.rain.certainty] ?? r.rain.certainty;
+  return {
+    ...r,
+    alerts: r.alerts.map((a) => (a === 'snow' ? 'maybe_snow' : a)),
+    rain: { ...r.rain, certainty, hours: null, when: null },
+    night: { ...r.night, hours: null, level: r.night.level === 'no' ? 'no' : 'maybe' },
+  };
+}
+
 /** גשם מחוץ לשעות היום: ב-0:00 עד 7:00 ומ-end עד חצות. early: רובו לפני 7:00 */
 function nightRain(hours, fromHour, end, th) {
   const early = range(hours, 0, 7, fromHour), all = [...early, ...range(hours, end, 24, fromHour)];

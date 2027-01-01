@@ -8,7 +8,7 @@ const FIELDS = [...Object.values(INSTANT), ...Object.values(PRECEDING)];
 export function forecastUrl({ lat, lon }) {
   const q = new URLSearchParams({
     latitude: lat, longitude: lon, hourly: FIELDS.join(','),
-    past_days: 7, forecast_days: 3, timezone: 'auto', timeformat: 'unixtime',
+    past_days: 7, forecast_days: 8, timezone: 'auto', timeformat: 'unixtime',
   });
   return `${API}?${q}`;
 }

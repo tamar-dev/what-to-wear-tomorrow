@@ -26,6 +26,7 @@ export const thresholds = Object.freeze({
   flip_from: 3,
   rain_mm_hour: 0.1, // משעה כזאת נספר "יורד גשם" כשמחפשים שעה משוערת
   rain_main_share: 0.8, // איזה חלק מהגשם צריך לרדת ברצף אחד כדי לציין שעה
+  far_from_days: 4, // מכמה ימים קדימה לא אומרים "כן" או "לא" בטוח, ולא מציינים שעת גשם
   evening_from: 17, // מאיזו שעה מוצג גם "מחר" מתחת ל"היום"
 });
 
@@ -37,11 +38,11 @@ export const AGES = Object.freeze({
   child: { coat_below: 2, sweater_below: 1, very_cold_below: 2 },
   adult: {},
 });
-// "תמיד קר" ו"תמיד חם" משנים רק שכבות, לא אזהרות חום ולא גשם
+// למי שקר לו יותר או חם לו יותר מלאחרים: משנים רק שכבות, לא אזהרות חום ולא גשם
 export const FEELS = Object.freeze({ cold: 3, normal: 0, hot: -3 });
 const LAYERS = ['coat_below', 'sweater_below', 'very_cold_below'];
 const SWEATER_MAX = 24; // מכאן ומעלה אף אחד לא צריך סוודר, גם לא תינוק
-const BABY_COAT_MAX = 16; // גם תינוק ש"תמיד קר לו": להלביש יותר מדי מסוכן לתינוק
+const BABY_COAT_MAX = 16; // גם תינוק שקר לו יותר: להלביש יותר מדי מסוכן לתינוק
 
 export function forPerson({ age, feel }, th = thresholds) {
   const out = { ...th };
