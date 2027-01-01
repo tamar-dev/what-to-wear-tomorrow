@@ -6,15 +6,19 @@ const NAME = { coat: 'מעיל', sweater: 'סוודר', sun: 'כובע ומים'
 const BABY_NAME = { umbrella: 'כיסוי לעגלה', sun: 'כובע וצל' };
 const BABY_ALERT = { heat: 'להישאר בצל ולהאכיל לעתים קרובות', wind_umbrella: 'כדאי לחזק את הכיסוי של העגלה' };
 export const AGE = { baby: 'תינוק', child: 'ילדים', adult: 'מבוגרים' };
-export const FEEL = { cold: 'תמיד קר', normal: 'רגיל', hot: 'תמיד חם' };
+// מתאר את האדם, לא את מזג האוויר. השאלה מעל הכפתורים משלימה את המשמעות
+export const FEEL = { cold: 'קר יותר', normal: 'כמו כולם', hot: 'חם יותר' };
+export const feelAsk = (age) => `קר או חם ${{ baby: 'לתינוק', child: 'לילדים', adult: 'לך' }[age]} יותר מלאחרים?`;
+/** מה הבחירה עשתה לבגדים של היום המוצג. sameAsNormal: לא שינתה כלום */
+export const feelNote = (feel, sameAsNormal) => (feel === 'normal' ? '' : sameAsNormal ? 'ביום הזה הבחירה לא משנה את הבגדים.' : `לכן הבגדים כאן ${feel === 'cold' ? 'חמים' : 'קלים'} יותר מהרגיל.`);
 const WARM_DAY = 25; // מכאן מזהירים מכיסוי העגלה
-/** משפט אחד מתחת לבגדים. בטיחות התינוק קודמת. sameAsNormal: "תמיד קר/חם" לא שינה כלום היום */
-export function tipText(r, { age, feel, sameAsNormal }) {
+/** משפט אחד מתחת לבגדים. בטיחות התינוק */
+export function tipText(r, { age }) {
   if (age === 'baby') {
     if (r.hottest >= WARM_DAY) return r.items.some((i) => i.id === 'umbrella') ? 'הכיסוי רק בזמן הגשם, ומשאירים פתח לאוויר.' : 'לא מכסים את העגלה בשמיכה.';
     if (r.items.some((i) => i.id === 'coat')) return 'ברכב: בלי מעיל מתחת לחגורה.';
   }
-  return feel !== 'normal' && sameAsNormal ? `זה מתאים גם למי שתמיד ${feel === 'cold' ? 'קר' : 'חם'} לו.` : '';
+  return '';
 }
 export const ALERT = {
   heat: ['עומס חום', 'להישאר בצל ולשתות הרבה'],
@@ -77,6 +81,16 @@ export function noteTexts(r, age) {
 }
 
 const RAIN_SHORT = { drops: 'טיפות', light: 'חלש', medium: 'בינוני', heavy: 'הרבה' };
+/** גשם במילה או שתיים, לטבלת הימים הבאים */
+export function shortRain({ certainty, amount }, night) {
+  if (certainty === 'snow') return 'שלג';
+  if (certainty === 'maybe_snow') return 'אולי שלג';
+  if (certainty === 'no' || certainty === 'probably_no') {
+    if (night.level === 'no') return certainty === 'no' ? 'לא' : 'כנראה לא';
+    return `${night.level === 'yes' ? 'רק' : 'אולי'} ${nightWord(night)}`;
+  }
+  return ({ maybe: 'אולי ', probably_yes: 'כנראה ' }[certainty] ?? '') + RAIN_SHORT[amount];
+}
 export const pastRain = (d) => (!d?.rainKnown ? '–' : RAIN_SHORT[d.rain] ?? 'לא');
 /** איך היה היום ההוא לעומת היום */
 export function pastDelta(d) {
