@@ -132,6 +132,12 @@ export function pastDay(hours, today, th) {
   };
 }
 
+/** המעלות הכי נמוכות והכי גבוהות ביממה כולה, מחצות עד חצות. null = חסרות יותר משעה */
+export function wholeDay(hours) {
+  const t = vals(range(hours, 0, 24, 0), 'temp').map(round);
+  return t.length < 23 ? null : { min: Math.min(...t), max: Math.max(...t) };
+}
+
 /** יום רחוק: אותה תשובה בלשון פחות בטוחה, ובלי שעות גשם */
 export function soften(r) {
   if (r.status !== 'ok') return r;

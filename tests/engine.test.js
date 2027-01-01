@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, pastDay, soften, round } from '../engine.js';
+import { recommend, pastDay, soften, wholeDay, round } from '../engine.js';
 import { thresholds as th, forPerson, AGES, FEELS } from '../thresholds.js';
-import { alertText, tipText, itemsFor, itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, greeting, shortRain, feelAsk, feelNote } from '../text.js';
+import { alertText, tipText, itemsFor, itemName, itemParts, rainText, noteTexts, compareText, compareDetail, dayWords, pastRain, pastDelta, rainHoursText, greeting, shortRain, nowSpan, feelAsk, feelNote } from '../text.js';
 import { day } from './helpers.js';
 
 const run = (d, more = {}) => recommend({ hours: day(d), ...more }, th);
@@ -212,4 +212,11 @@ test('יום רחוק: אותם בגדים, תשובה פחות בטוחה וב�
   assert.notEqual(rainHoursText(r.rain, r.night), '');
   assert.equal(rainHoursText(s.rain, s.night), '');
   assert.equal(soften(recommend({ hours: [] }, th)).status, recommend({ hours: [] }, th).status);
+});
+test('המעלות של כל היום, מחצות עד חצות', () => {
+  const d = day({ T: [12, 18, 14] }); d[3].temp = 7.6;
+  assert.deepEqual(wholeDay(d), { min: 8, max: 18 });
+  d[23] = null; assert.deepEqual(wholeDay(d), { min: 8, max: 18 });
+  d[22] = null; assert.equal(wholeDay(d), null); assert.equal(wholeDay(undefined), null);
+  assert.deepEqual([nowSpan(5, false), nowSpan(13, false), nowSpan(18, true)], ['מ-7:00 עד 21:00', 'מעכשיו עד 21:00', 'מעכשיו עד חצות']);
 });

@@ -60,6 +60,8 @@ function hoursText(h) {
   return h.to - h.from === 1 ? `בערך ב-${h.from}:00` : `בערך בין ${h.from}:00 ל-${h.to}:00`;
 }
 
+/** לאילו שעות שייכות המעלות של היום */
+export const nowSpan = (hour, tillMidnight) => `${hour < 7 ? 'מ-7:00' : 'מעכשיו'} עד ${tillMidnight ? 'חצות' : '21:00'}`;
 export const greeting = (hour) => (hour < 5 || hour >= 21 ? 'לילה טוב' : hour < 12 ? 'בוקר טוב' : hour < 17 ? 'צהריים טובים' : 'ערב טוב');
 
 export function noteTexts(r, age) {

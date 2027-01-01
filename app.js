@@ -1,9 +1,9 @@
 import { thresholds as th, forPerson, AGES, FEELS } from './thresholds.js?v=5';
-import { recommend, soften, pastDay, PARTS, DAY_END } from './engine.js?v=5';
+import { recommend, soften, wholeDay, pastDay, PARTS, DAY_END } from './engine.js?v=5';
 import { fetchWeather, localTime, addDays } from './weather.js?v=5';
 import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js?v=5';
 import { load, save, wipe } from './store.js?v=5';
-import { AGE, PART, FEEL, feelAsk, feelNote, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, shortRain, rainHoursText, greeting } from './text.js?v=5';
+import { AGE, PART, FEEL, feelAsk, feelNote, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, shortRain, nowSpan, rainHoursText, greeting } from './text.js?v=5';
 import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, FACE, COLD, WARM, rainArt, thermo } from './art.js?v=5';
 
 const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
@@ -187,9 +187,14 @@ function rainHtml(r, title, h = 'h2') {
 }
 /** טווח המעלות, במסך הראשי */
 const spanHtml = ({ min, max }) => (min === max ? num(min, '°') : `${num(min, '°')} עד ${num(max, '°')}`);
-function degreesHtml({ degrees: { temp, feels } }) {
+function degreesHtml({ degrees: { temp, feels } }, when = '') {
   if (!temp && !feels) return '';
-  return `<p class="deg">${temp ? `<b>${spanHtml(temp)}</b>` : ''}${feels ? `<span>מרגיש כמו ${spanHtml(feels)}</span>` : ''}</p>`;
+  return `<p class="deg">${when ? `<span>${when}:</span>` : ''}${temp ? `<b>${spanHtml(temp)}</b>` : ''}${feels ? `<span>מרגיש כמו ${spanHtml(feels)}</span>` : ''}</p>`;
+}
+/** היום מוצגות המעלות מעכשיו והלאה, ומתחתן היום כולו, כמו בתחזיות אחרות */
+function todayDegrees(r, now, tillMidnight) {
+  const all = wholeDay(state.data.days[now.date]), t = r.degrees.temp;
+  return degreesHtml(r, nowSpan(now.hour, tillMidnight)) + (all && !(t && t.min === all.min && t.max === all.max) ? `<p class="whole">כל היום: ${spanHtml(all)}</p>` : '');
 }
 const tipHtml = (t) => (t ? `<p class="tip">${t}</p>` : '');
 function nextHtml({ date, result: r, tip }) {
@@ -203,7 +208,7 @@ function nextHtml({ date, result: r, tip }) {
 const spoken = (i, age) => [i.level === 'maybe' ? 'אולי' : '', itemName(i, age), itemParts(i)].filter(Boolean).join(' ');
 const mini = (i) => `<span class="mini ${i.level === 'maybe' ? 'q' : ''}" aria-hidden="true">${i.id === 'umbrella' && state.who.age !== 'baby' ? ART.umb : itemArt(i)}</span>`;
 /** היום והימים הבאים. לחיצה על שורה פותחת את היום */
-function aheadHtml({ week, date: shown }) {
+function aheadHtml({ week, now, date: shown }) {
   const { age } = state.who, seen = new Map();
   const row = ({ date, result: r }, n) => {
     const name = n === 0 ? 'היום' : n === 1 ? 'מחר' : weekday(date).replace('יום ', ''), small = `<small>${dateFmt(date, { day: 'numeric', month: 'numeric' })}</small>`;
@@ -211,7 +216,7 @@ function aheadHtml({ week, date: shown }) {
     const items = itemsFor(r.items, age);
     for (const i of items) { const k = i.id + (i.level === 'maybe' ? '?' : ''); if (!seen.has(k)) seen.set(k, `<li>${mini(i)}${i.level === 'maybe' ? 'אולי ' : ''}${itemName({ ...i, small: false }, age)}</li>`); }
     const warn = r.alerts.find((a) => a === 'heat' || a.startsWith('wind')), t = r.degrees.temp ?? r.degrees.feels;
-    return `<tr data-day="${date}" ${date === shown ? 'class="now"' : ''}><th scope="row"><button id="w-${date}" ${date === shown ? 'aria-current="true"' : ''}>${name}${small}</button>${warn ? `<small class="warn">${alertText(warn, age)[0]}</small>` : ''}</th><td class="t">${t ? spanHtml(t) : '–'}</td><td class="r">${rainDrawing(r.rain, r.night)}<span>${shortRain(r.rain, r.night)}</span></td><td><div class="minis">${items.map((i) => `<span class="wear" aria-hidden="true">${mini(i)}${(i.parts ?? []).map((p) => `<small>${PART[p]}</small>`).join('')}</span>`).join('')}${items.length ? `<span class="sr">${items.map((i) => spoken(i, age)).join(', ')}</span>` : 'בלי תוספות'}</div></td></tr>`;
+    return `<tr data-day="${date}" ${date === shown ? 'class="now"' : ''}><th scope="row"><button id="w-${date}" ${date === shown ? 'aria-current="true"' : ''}>${name}${small}</button>${warn ? `<small class="warn">${alertText(warn, age)[0]}</small>` : ''}</th><td class="t">${t ? spanHtml(t) : '–'}${n === 0 && now.hour >= 7 ? '<small>מעכשיו</small>' : ''}</td><td class="r">${rainDrawing(r.rain, r.night)}<span>${shortRain(r.rain, r.night)}</span></td><td><div class="minis">${items.map((i) => `<span class="wear" aria-hidden="true">${mini(i)}${(i.parts ?? []).map((p) => `<small>${PART[p]}</small>`).join('')}</span>`).join('')}${items.length ? `<span class="sr">${items.map((i) => spoken(i, age)).join(', ')}</span>` : 'בלי תוספות'}</div></td></tr>`;
   };
   const rows = week.map(row).join('');
   return `<section class="adv ahead" aria-labelledby="ah"><h2 id="ah" tabindex="-1">הימים הבאים</h2><p>לחיצה על יום מציגה מה ללבוש בו.</p>
@@ -253,7 +258,7 @@ function render(focus = false) {
   <div class="top"><button class="place" id="pl" aria-label="${name}, החלפת מקום">${PIN}<span>${name}</span></button><p class="hello">${greeting(device.hour)}</p></div>
   <div class="days" role="group" aria-label="איזה יום?"><button id="d-today" aria-pressed="${v.id === 'today'}">היום</button><button id="d-tomorrow" aria-pressed="${v.id === 'tomorrow'}">מחר</button><button id="d-more" aria-pressed="${later}">${later ? weekday(v.date).replace('יום ', '') : 'עוד ימים'}${DOWN}</button></div>
   <h1 tabindex="-1">${dayName}${later ? '' : `, ${weekday(v.date)}`} <small>${dateFmt(v.date, { day: 'numeric', month: 'long' })}</small></h1>
-  ${degreesHtml(r)}
+  ${v.id === 'today' ? todayDegrees(r, v.now, v.tillMidnight) : degreesHtml(r)}
   ${whoHtml(v.note)}
   ${state.stale ? `<p class="strip">${NONET}${state.stale} עודכן ב-${updated}</p>` : ''}
   ${v.now.date !== device.date ? `<p class="strip">שם עכשיו ${weekday(v.now.date)}</p>` : ''}
