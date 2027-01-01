@@ -1,10 +1,10 @@
-import { thresholds as th, forPerson, AGES, FEELS } from './thresholds.js?v=4';
-import { recommend, soften, pastDay, PARTS, DAY_END } from './engine.js?v=4';
-import { fetchWeather, localTime, addDays } from './weather.js?v=4';
-import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js?v=4';
-import { load, save, wipe } from './store.js?v=4';
-import { AGE, PART, FEEL, feelAsk, feelNote, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, shortRain, rainHoursText, greeting } from './text.js?v=4';
-import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, FACE, COLD, WARM, rainArt, thermo } from './art.js?v=4';
+import { thresholds as th, forPerson, AGES, FEELS } from './thresholds.js?v=5';
+import { recommend, soften, pastDay, PARTS, DAY_END } from './engine.js?v=5';
+import { fetchWeather, localTime, addDays } from './weather.js?v=5';
+import { SUGGESTED, samePlace, locate, locationAllowed, cleanQuery, searchPlaces } from './place.js?v=5';
+import { load, save, wipe } from './store.js?v=5';
+import { AGE, PART, FEEL, feelAsk, feelNote, tipText, alertText, itemsFor, itemName, itemParts, rainText, noteTexts, dayWords, compareText, compareDetail, pastRain, pastDelta, shortRain, rainHoursText, greeting } from './text.js?v=5';
+import { ART, PIN, MOON, SUN, DOWN, FLAKE, WIND, HOT, NONET, FACE, COLD, WARM, rainArt, thermo } from './art.js?v=5';
 
 const MINUTE = 60e3, FRESH = 60 * MINUTE, USABLE = 12 * 60 * MINUTE, TIMEOUT = 10e3;
 const $ = (s) => document.querySelector(s);
@@ -12,7 +12,7 @@ const app = $('#app'), dlg = $('#dlg'), box = $('#q');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (n, unit = '') => (n === null ? '–' : `<bdi dir="ltr">${n < 0 ? '\u2212' + -n : n}${unit}</bdi>`);
 const dateFmt = (date, o) => new Date(`${date}T12:00:00Z`).toLocaleDateString('he-IL', { ...o, timeZone: 'UTC' });
-const weekday = (date) => dateFmt(date, { weekday: 'long' });
+const weekday = (date) => dateFmt(date, { weekday: 'long' }).replace('יום שבת', 'שבת');
 let sayTimer;
 const say = (t) => { clearTimeout(sayTimer); $('#live').textContent = ''; sayTimer = setTimeout(() => { $('#live').textContent = t; }, 60); };
 
@@ -407,4 +407,4 @@ if (state.place) {
   updateMine();
 } else welcome();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=4').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=5').catch(() => {});
