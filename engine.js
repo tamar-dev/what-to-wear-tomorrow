@@ -167,7 +167,7 @@ function nightRain(hours, fromHour, end, th) {
 /**
  * @param {{hours:Array, fromHour?:number, endHour?:number, compareTo?:Array<{id:string,hours:Array}>}} input
  *   fromHour: ב"היום", השעה העגולה הנוכחית; ב"מחר", 0.
- *   endHour: סוף היום. 21, או 24 כש"היום" מוצג בערב.
+ *   endHour: סוף היום. 24 ל"היום", 21 לשאר הימים.
  */
 export function recommend({ hours, fromHour = 0, endHour = DAY_END, compareTo = [] }, th) {
   const day = range(hours, 7, endHour, fromHour);

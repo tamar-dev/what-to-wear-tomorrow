@@ -218,5 +218,13 @@ test('המעלות של כל היום, מחצות עד חצות', () => {
   assert.deepEqual(wholeDay(d), { min: 8, max: 18 });
   d[23] = null; assert.deepEqual(wholeDay(d), { min: 8, max: 18 });
   d[22] = null; assert.equal(wholeDay(d), null); assert.equal(wholeDay(undefined), null);
-  assert.deepEqual([nowSpan(5, false), nowSpan(13, false), nowSpan(18, true)], ['מ-7:00 עד 21:00', 'מעכשיו עד 21:00', 'מעכשיו עד חצות']);
+  assert.deepEqual([nowSpan(5), nowSpan(13)], ['מ-7:00 עד חצות', 'מעכשיו עד חצות']);
+});
+test('היום נמשך עד חצות גם כשפותחים בבוקר', () => {
+  const d = day({ T: [22, 22, 22] }); for (const h of [22, 23]) Object.assign(d[h], { rain: 1, pop: 80 });
+  const r = recommend({ hours: d, fromHour: 9, endHour: 24, compareTo: [{ id: 'yesterday', hours: day() }] }, th);
+  assert.deepEqual(r.parts.map((p) => p.part), ['morning', 'noon', 'evening', 'night']);
+  assert.equal(items(r), 'מעיל ללילה; מטריה');
+  assert.equal(rainHoursText(r.rain, r.night), 'החל מ-22:00 בערך');
+  assert.equal(r.degrees.temp.min, 10);
 });
